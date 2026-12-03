@@ -223,6 +223,19 @@
     if (/expired|invalid|token/i.test(t)) return "That code is wrong or has expired: request a new one.";
     return "Something went wrong. Please try again, or write to contact@scicoagent.com.";
   }
+  /* Ask the API whether this address is a temporary inbox Eratost refuses (only while the owner's policy is
+     "block"). Any failure or a 3 s wait counts as "fine": the API still checks every search. */
+  function refused(addr) {
+    if (!base() || typeof fetch !== "function") return Promise.resolve(false);
+    var ctl = typeof AbortController === "function" ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctl) ctl.abort(); }, 3000);
+    return Promise.race([
+      fetch(base() + "/client/email-check", { method: "POST", headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ email: addr }), signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { return r.json(); }).then(function (d) { return !!(d && d.disposable); }),
+      new Promise(function (res) { setTimeout(function () { res(false); }, 3100); })
+    ]).catch(function () { return false; }).then(function (v) { clearTimeout(t); return v; });
+  }
   function send(fE, fC, again) {
     var input = fE.querySelector("input");
     if (!again) email = input.value.trim().toLowerCase();
@@ -230,12 +243,20 @@
     if (!again) step("email_click");
     var f = again ? fC : fE;
     busy(f, true); msg(f, again ? "Sending a new link…" : "Sending…");
-    whenReady(20000).then(function () { return window.SciCoAuth.signInWithEmail(email); }).then(function () {
+    (again ? Promise.resolve(false) : refused(email)).then(function (no) {
+      if (no) { var e = new Error("temporary email"); e.temporary = true; throw e; }
+      return whenReady(20000);
+    }).then(function () { return window.SciCoAuth.signInWithEmail(email); }).then(function () {
       dlg.querySelector(".esi__to").textContent = email;
       if (!again) show(fE, fC, "code");
       msg(fC, again ? "A new link and code are on the way." : "", "ok");
       resendTimer();
     }).catch(function (err) {
+      if (err && err.temporary) {
+        msg(fE, "Temporary or disposable email addresses can't be used with Eratost. Please use your " +
+                "institutional or personal email, or continue with Google.", "err");
+        return;
+      }
       msg(f, friendly(err), "err");
       report("email_send", (err && (err.message || err.msg)) || String(err), { email: email });
     }).then(function () { busy(f, false); });

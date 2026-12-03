@@ -482,7 +482,8 @@
       renderQrows(); renderPapers();
     }catch(err){
       EXPANDING=false; renderPapers();
-      if($('moreNote')) $('moreNote').textContent = err.code===401 ? 'Please sign in again.' : ('Could not get more results ('+(err.message||'error')+').');
+      const pm=(err.detail&&err.detail.message)||'';
+      if($('moreNote')) $('moreNote').textContent = pm || (err.code===401 ? 'Please sign in again.' : ('Could not get more results ('+(err.message||'error')+').'));
     }
   }
   $('sortSel').addEventListener('change', renderPapers);
@@ -853,6 +854,7 @@
       $('discStatus').innerHTML=loadBlock('Building the research-gap landscape…');
       renderDisc(await buildDisc());
     }catch(err){
+      if(err.detail&&err.detail.message){ $('discStatus').textContent=err.detail.message; return; }
       if(err.code===429&&err.detail&&err.detail.code==='busy'){ $('discStatus').textContent=err.detail.error; return; }
       if(err.code===429||err.code===402){ $('discStatus').innerHTML='You have used this month\'s Research-Gap Graphs. <a href="pricing.html">See plans &amp; pricing</a> for more; graphs you already built stay available.'; return; }
       $('discStatus').textContent = err.code===401 ? 'Please sign in again.' : ('Could not build the graph ('+(err.message||'error')+').');
@@ -888,7 +890,8 @@
       data=await window.SciCoAPI.getSession(SID);
       renderAuthors(data.authors);
     }catch(err){
-      if(err.code===402){ $('piStatus').innerHTML='PI &amp; lab profiling is a premium feature. <a href="pricing.html">See plans &amp; pricing</a> to unlock it.'; }
+      if(err.detail&&err.detail.message){ $('piStatus').textContent=err.detail.message; }
+      else if(err.code===402){ $('piStatus').innerHTML='PI &amp; lab profiling is a premium feature. <a href="pricing.html">See plans &amp; pricing</a> to unlock it.'; }
       else if(err.code===401){ location.href='index.html'; }
       else { $('piStatus').textContent='Could not load profiles ('+(err.message||'error')+').'; }
     }
