@@ -243,10 +243,11 @@
     if (!again) step("email_click");
     var f = again ? fC : fE;
     busy(f, true); msg(f, again ? "Sending a new link…" : "Sending…");
-    (again ? Promise.resolve(false) : refused(email)).then(function (no) {
-      if (no) { var e = new Error("temporary email"); e.temporary = true; throw e; }
-      return whenReady(20000);
-    }).then(function () { return window.SciCoAuth.signInWithEmail(email); }).then(function () {
+    // The check runs while the sign-in library loads (no added wait when the library is still loading).
+    Promise.all([again ? false : refused(email), whenReady(20000)]).then(function (r) {
+      if (r[0]) { var e = new Error("temporary email"); e.temporary = true; throw e; }
+      return window.SciCoAuth.signInWithEmail(email);
+    }).then(function () {
       dlg.querySelector(".esi__to").textContent = email;
       if (!again) show(fE, fC, "code");
       msg(fC, again ? "A new link and code are on the way." : "", "ok");
