@@ -949,7 +949,6 @@ function onMove(cx, cy, target) {
 }
 addEventListener('mousemove', e => onMove(e.clientX, e.clientY, e.target));
 addEventListener('mouseleave', () => hovering = false);
-addEventListener('touchmove', e => { const t = e.touches[0]; if (t) onMove(t.clientX, t.clientY, e.target); }, { passive: true });
 let hintGone = false;
 function fadeHint() { if (hintGone) return; hintGone = true; const h = document.getElementById('hint'); if (h) h.style.opacity = 0; }
 setTimeout(fadeHint, 8000);
@@ -961,6 +960,11 @@ const A_J = 0.56;
 const DENS_T0 = 0.105, DENS_D = 0.14; let DENS_K = -1;   // the density step: after the intro card, before frame 1                                      // the research-journey (frame 3+) starts here; frames 0-2 are the interactive-landscape intro
 const F1TEXT = 'Does X cause Y?';            // frame 1 search text (typed with scroll)
 const isTouch = (window.matchMedia && matchMedia('(hover: none)').matches);
+{ let x0 = 0, y0 = 0, sy0 = 0, t0 = 0, off = null;
+  addEventListener('touchstart', e => { const t = e.touches[0]; if (!t) return; x0 = t.clientX; y0 = t.clientY; sy0 = scrollY; t0 = performance.now(); }, { passive: true });
+  addEventListener('touchend', e => { const t = e.changedTouches[0]; if (!t) return;
+    if (Math.hypot(t.clientX - x0, t.clientY - y0) > 10 || Math.abs(scrollY - sy0) > 3 || performance.now() - t0 > 600) return;   // a swipe / scroll / long press
+    onMove(t.clientX, t.clientY, e.target); clearTimeout(off); off = setTimeout(() => { hovering = false; }, 1500); }, { passive: true }); }
 const lerp = (a,b,t) => a+(b-a)*t;
 const SPACE = document.getElementById('scrollspace');
 function storyEnd() { return SPACE.offsetTop + SPACE.offsetHeight - innerHeight; }
