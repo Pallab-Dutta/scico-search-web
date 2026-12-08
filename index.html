@@ -1240,7 +1240,7 @@ function updateJourney(s, t) {
   const jtx = document.getElementById('journeytext');
   const jShow = ms.vis ? seg(s, 0.8, 0.9) : 0;
   const vb = document.getElementById('jverb'), eb = document.getElementById('endbottom');
-  vb.firstChild.textContent = ['Plan','Iterate','Review','Automate','Enjoy'][Math.floor(t/2.6)%5];
+  vb.firstChild.textContent = ['Plan','Review','Enjoy'][Math.floor(t/2.6)%3];   // Iterate, Automate: later (owner, 2026-12-08)
   if (MOB){
     // vertical end-frame: verb + "your research journey" pinned to the top, "with" + card to the bottom, both centred
     const H = innerHeight;
