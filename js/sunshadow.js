@@ -7,7 +7,12 @@
    The name under the logo is drawn in the day-side grey; the letters the shadow falls on take the
    shadow colour (a dark copy of the name, clipped to the shadow).
    Needs loader.js, an element #heroMark holding EratostLoader.svg(...), and a .hero .wordmark with a
-   .wm-dark copy inside. */
+   .wm-dark copy inside.
+   Optional settings, read every frame (a page sets them before or after this script loads):
+     window.ERATOST_SUNSHADOW = { fadeMarks: 2.0, darkness: 0.30 }
+   fadeMarks: how far the shadow fades, in widths of the logo (keeps the look the same at any logo size, e.g.
+   a small logo in a card). Without it the fade is a share of the screen diagonal, as before. darkness: the
+   shadow's strength at its darkest (default 0.30). */
 (function () {
   const L = window.EratostLoader;
   if (!L || !L.sun) return;
@@ -30,7 +35,7 @@
     '<defs><linearGradient id="ssFade" gradientUnits="userSpaceOnUse">' + stops + '</linearGradient>' +
     '<mask id="ssMask" maskUnits="userSpaceOnUse"><rect fill="url(#ssFade)"/><circle fill="#000"/></mask></defs>' +
     '<g mask="url(#ssMask)" opacity="' + DARKNESS + '"><path fill="' + SHADE + '"/><path fill="' + SHADE + '"/><path fill="' + SHADE + '"/></g>';
-  const grad = svg.querySelector("linearGradient"), rect = svg.querySelector("rect"),
+  const grad = svg.querySelector("linearGradient"), rect = svg.querySelector("rect"), group = svg.querySelector("g"),
     disc = svg.querySelector("circle"), paths = svg.querySelectorAll("path");
 
   const pathOf = pts => pts.length ? "M" + pts.map(p => f(p[0]) + " " + f(p[1])).join("L") + "Z" : "";
@@ -64,7 +69,9 @@
 
     rect.setAttribute("width", W); rect.setAttribute("height", H);
     disc.setAttribute("cx", hx); disc.setAttribute("cy", hy); disc.setAttribute("r", R);
-    const len = FADE * Math.hypot(W, H), b0 = -R_TIP * k;
+    const opt = window.ERATOST_SUNSHADOW || {};
+    const len = opt.fadeMarks > 0 ? opt.fadeMarks * r.width : FADE * Math.hypot(W, H), b0 = -R_TIP * k;
+    group.setAttribute("opacity", opt.darkness >= 0 ? opt.darkness : DARKNESS);
     grad.setAttribute("x1", hx + dx * b0); grad.setAttribute("y1", hy + dy * b0);
     grad.setAttribute("x2", hx + dx * (b0 + len)); grad.setAttribute("y2", hy + dy * (b0 + len));
 
