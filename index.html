@@ -101,7 +101,7 @@ canvas { display: block; position: fixed; inset: 0; z-index: 0; }
          font: 12px "Cutive Mono", monospace; color: #a85049; background: var(--panelbg);
          padding: 3px 9px; border-radius: 6px; border: 1px solid var(--line);
          opacity: 0; transition: opacity .25s; white-space: nowrap; }
-#scrollspace { height: 700vh; }
+#scrollspace { height: 798vh; }
 .jmark { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; transition: opacity .2s; will-change: transform; }
 .jmark svg { width: 32px; height: 42px; display: block; filter: drop-shadow(0 3px 5px rgba(60,30,20,.35)); }
 .jlabel { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; text-align: center;
@@ -958,7 +958,7 @@ setTimeout(fadeHint, 8000);
 const clamp01 = x => x<0?0:x>1?1:x;
 const smooth = x => { x=clamp01(x); return x*x*(3-2*x); };
 const A_J = 0.56;
-const DENS_T0 = 0.105, DENS_D = 0; let DENS_K = -1;   // the density step: after the intro card, before frame 1                                      // the research-journey (frame 3+) starts here; frames 0-2 are the interactive-landscape intro
+const DENS_T0 = 0.105, DENS_D = 0.14; let DENS_K = -1;   // the density step: after the intro card, before frame 1                                      // the research-journey (frame 3+) starts here; frames 0-2 are the interactive-landscape intro
 const F1TEXT = 'Does X cause Y?';            // frame 1 search text (typed with scroll)
 const isTouch = (window.matchMedia && matchMedia('(hover: none)').matches);
 const lerp = (a,b,t) => a+(b-a)*t;
