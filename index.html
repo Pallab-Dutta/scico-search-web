@@ -397,7 +397,13 @@ canvas { display: block; position: fixed; inset: 0; z-index: 0; }
 .eh .cta__inner:not(.glass) { background: #fffdf9; border: 1px solid #dcd5c7; box-shadow: 0 8px 24px -12px rgba(30,42,49,.28); }
 .eh .cta__inner:not(.glass):hover { background: #dfe5e8; }
 #tag { background: var(--labelbg) !important; color: var(--labelfg) !important; border-color: var(--labelbg) !important; }
-#h2banner { white-space: nowrap; max-width: none !important; }
+#h2banner { white-space: pre; max-width: none !important; }
+body.mob #jverb .vw, body.mob #journeytext, body.mob #jwith, body.mob #lab-mot, body.mob #lab-you, body.mob #lab-con { -webkit-text-stroke: .7px currentColor; }
+#framed { padding: 22px 48px 18px; min-width: min(460px, 84vw); }
+#framed { border: 1px solid rgba(255,255,255,.5); box-shadow: 0 24px 70px -22px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.4); }
+#framed .fd-title { font-size: clamp(18px, 2.4vw, 26px); letter-spacing: .5px; }
+#framed .fd-bar { height: 16px; border-radius: 999px; margin: 16px 0 8px; border: 1px solid rgba(255,255,255,.55); }
+#framed .fd-ends { display: flex; justify-content: space-between; font-size: clamp(14px, 1.5vw, 17px); color: rgba(255,255,255,.9); }
 </style>
 <!-- ── Microsoft Clarity ────────────────────────────────────────────────────
      Session recordings + heatmaps for Eratosthenes (eratost.scicoagent.com). The project ID is the last
@@ -454,6 +460,11 @@ canvas { display: block; position: fixed; inset: 0; z-index: 0; }
 <div id="frame0" class="fblock" aria-hidden="true">
   <div class="f-h1">A GPS for Scientific Discovery</div>
   <div class="f-h2">Find the closest prior work and the open gaps around your hypothesis.</div>
+</div>
+<div id="framed" class="fblock" aria-hidden="true">
+  <div class="fd-title">Knowledge Density</div>
+  <div class="fd-bar" id="fdbar"></div>
+  <div class="fd-ends"><span>low</span><span>high</span></div>
 </div>
 <div id="frame1" class="fblock fsearch" aria-hidden="true">
   <div class="f-searchbox"><span class="f-mag">⌕</span><span class="f-text" id="f1text"></span><span class="f-caret">|</span></div>
@@ -665,7 +676,7 @@ const CFG = {
   h2Col: 0xffffff, endTextCol: 0xf1e8da, navTextCol: 0xf1e8da, navHover: 0xa85049, textShadow: 1, cardShow: 1,
   // homepage integration: end-card logo (the name and the gap follow the live homepage's 210 : 50 : 5), the logo's
   // shadow (fade in logo widths, as the homepage), the hold before the sections, the sections' glass, nav brand
-  logoW: 150, shadowFade: 2.0, shadowDark: 0.30, shadowClip: 1, holdVh: 40, gridStop: 0.9,
+  logoW: 150, shadowFade: 2.0, shadowDark: 0.30, shadowClip: 1, holdVh: 40, gridStop: 0.9, f0Radius: 22, fdRadius: 22,
   secBg: 0x617d9e, secAlpha: 0.4, secBlur: 5, secText: 0xffffff, secMuted: 0xf1e8da, secGap: 28,
   navBrandA: 0x1e2a31, navBrandB: 0xd1d1d1,
 };
@@ -682,6 +693,7 @@ const THEMES = {
 // phone / portrait: lighter grid for smooth touch, a deeper grid that runs off the bottom edge,
 // a thicker path, a bigger end-frame verb, and a flag the choreography + labels read below.
 const MOB = innerWidth < 700 || innerHeight > innerWidth;
+document.body.classList.toggle('mob', MOB);
 if (MOB) { CFG.NX = 160; CFG.dotCount = 420; CFG.WZ = 40; CFG.verbScale = 0.16; CFG.journeyScale = 0.10; CFG.withScale = 0.10; CFG.pathW1 = 0.6; CFG.quoteFont = 18; CFG.quoteWeight = 600; CFG.dividerPos = -14; }
 const FACTORY = JSON.parse(JSON.stringify(CFG));   // shipped defaults (dark) before any user save
 let curTheme = 'light', SAVED = false;
@@ -768,7 +780,9 @@ function applyLogo(){ if (!window.EratostLoader) return;
   const m = document.getElementById('heroMark'); if (m) m.innerHTML = EratostLoader.svg('', { gradient: true }); }
 function applyFrames(){ const bg = rgbaHex(CFG.f0Bg, CFG.f0Alpha), bl = 'blur('+CFG.f0Blur+'px) saturate(1.3)';   // glassiness: frame-0 card + the frame-1 search rect only
   const set = el => { if (el){ el.style.background = bg; el.style.backdropFilter = el.style.webkitBackdropFilter = bl; } };
-  set(document.getElementById('frame0'));
+  set(document.getElementById('frame0')); set(document.getElementById('framed'));
+  document.getElementById('frame0').style.borderRadius = CFG.f0Radius + 'px';
+  document.getElementById('framed').style.borderRadius = CFG.fdRadius + 'px';
   set(document.getElementById('frame1')); }   // glass on #frame1 itself, so its own transform doesn't kill the blur
 function applyNav(){ const el = document.getElementById('nav'); if (!el) return;
   const rs = document.documentElement.style;
@@ -943,7 +957,8 @@ setTimeout(fadeHint, 8000);
 // ---------- research-journey path ribbon + scroll choreography ----------
 const clamp01 = x => x<0?0:x>1?1:x;
 const smooth = x => { x=clamp01(x); return x*x*(3-2*x); };
-const A_J = 0.56;                                      // the research-journey (frame 3+) starts here; frames 0-2 are the interactive-landscape intro
+const A_J = 0.56;
+const DENS_T0 = 0.105, DENS_D = 0; let DENS_K = -1;   // the density step: after the intro card, before frame 1                                      // the research-journey (frame 3+) starts here; frames 0-2 are the interactive-landscape intro
 const F1TEXT = 'Does X cause Y?';            // frame 1 search text (typed with scroll)
 const isTouch = (window.matchMedia && matchMedia('(hover: none)').matches);
 const lerp = (a,b,t) => a+(b-a)*t;
@@ -1305,12 +1320,21 @@ function updateFrames(s, t){
     txt = 'Define your hypothesis';
     op = seg(sAll, 0.12, 0.16) * (1 - seg(sAll, 0.28, 0.335));
   } else if (sAll < A_J){                                      // frame 2: appears as the card becomes the dot; drops (rev2) when you scroll on or hover
-    txt = isTouch ? 'Tap to detect nearest prior work' : 'Hover to detect nearest prior work';
+    txt = isTouch ? 'Tap to detect\nnearest prior work' : 'Hover to detect nearest prior work';
     op = seg(sAll, 0.33, 0.36) * (1 - seg(rev2, 0.0, 0.5));
   } else {                                                     // frame 3: "Do your experiments" appears mid-path (while the path is still growing), not when it is already full
     txt = 'Do your experiments';
     op = seg(s, 0.06, 0.13) * (1 - seg(s, 0.32, 0.42));
   }
+  // the density step: colour bar card + its title
+  { const fd = document.getElementById('framed'), k = DENS_K;
+    const din = (k >= 0 && k <= 1) ? seg(k, 0, 0.25) : 0, dout = (k >= 0 && k <= 1) ? seg(k, 0.75, 1) : 0, dop = din * (1 - dout);
+    fd.style.opacity = dop;
+    fd.style.transform = `translate(-50%, calc(-50% + ${((1 - din) * 6 - dout * 6).toFixed(2)}vh))`;   // centred, like the intro card
+    if (dop > 0 && !fd.dataset.bar && CFG.ramp){ const st = [];
+      for (let i = 0; i <= 8; i++){ const c = ramp(i / 8); st.push('rgb(' + c.map(v => Math.round(Math.min(1, v) * 255)).join(',') + ') ' + (i * 12.5) + '%'); }
+      document.getElementById('fdbar').style.background = 'linear-gradient(90deg,' + st.join(',') + ')'; fd.dataset.bar = 1; }
+    if (dop > 0){ txt = 'Map the knowledge landscape'; op = dop; } }
   // place the banner: frames 1-2 top-left; "Do your experiments" at the bottom-centre
   if (txt){
     h2.style.top = 'auto'; h2.style.bottom = CFG.expBottom + 'vh'; h2.style.left = '50%'; h2.style.right = 'auto';
@@ -1334,7 +1358,9 @@ function frame() {
 
   // smooth the (possibly wheel-stepped) scroll so the whole journey — pin included — moves continuously
   const sNow = scrollP(); sSmooth += (sNow - sSmooth) * Math.min(1, dt*9);
-  sAll = sSmooth;                                             // whole-page scroll (frames 0-2 intro, then the journey)
+  { const u = sSmooth * (1 + DENS_D);                     // the density step holds the old timeline at DENS_T0 for DENS_D
+    DENS_K = u < DENS_T0 ? -1 : (u < DENS_T0 + DENS_D ? (u - DENS_T0) / DENS_D : 2);
+    sAll = u < DENS_T0 ? u : (u < DENS_T0 + DENS_D ? DENS_T0 : u - DENS_D); }                                             // whole-page scroll (frames 0-2 intro, then the journey)
   const s = clamp01((sAll - A_J) / (1 - A_J));                // research-journey progress (frame 3 onward)
   destShow = seg(sAll, 0.27, 0.33);                           // frame-1 search card -> destination dot handoff
   if (sAll < 0.33){ hovRev = 0; hovStart = 0; }                // reset the hover-reveal when scrolled back before frame 2
@@ -1351,7 +1377,7 @@ function frame() {
   if (s > 0.01 && !anchored) { anchorJourney(); anchored = true; }
   if (s < 0.004) anchored = false;
 
-  if (hovering && s < 0.02) {          // interactive landscape through the intro frames; pauses once the journey (frame 3) starts
+  if (hovering && s < 0.02 && (!isTouch || sAll >= 0.33)) {   // phones: only after the Tap title appears          // interactive landscape through the intro frames; pauses once the journey (frame 3) starts
     const sig = CFG.brushRadius*0.5, sig2 = 2*sig*sig;
     const Rinf = 3.3*sig, Rinf2 = Rinf*Rinf, g = CFG.grow*dt;
     const ic = (hitPt.x + CFG.WX/2)/dxCell, jc = (Zn - hitPt.z)/dzCell;
