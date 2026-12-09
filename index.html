@@ -1281,7 +1281,8 @@ function updateJourney(s, t) {
     // reveal: the verb on top (bigger), "with" + Eratost card below
     if (kReveal > 0 && ms.vis){
       vb.style.fontSize = (stripPx*CFG.verbScale).toFixed(1)+'px';
-      vb.style.transform = `translate(${cx}px,${ms.y - CFG.gapVerb}px) translate(-50%,-100%)`;
+      const vGap = Math.max(CFG.gapVerb, CFG.gapJourney + jtx.offsetHeight + 0.22 * stripPx * CFG.verbScale);
+      vb.style.transform = `translate(${cx}px,${ms.y - vGap}px) translate(-50%,-100%)`;
       document.getElementById('jwith').style.fontSize = (stripPx*CFG.withScale).toFixed(1)+'px';
       eb.style.gap = CFG.gapCard+'px';
       eb.style.transform = `translate(${cx}px,${ms.y + CFG.gapWith}px) translate(-50%,0)`;
