@@ -92,6 +92,9 @@
   .rb-head .lab{font-size:.74rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;display:flex;align-items:center;gap:6px}
   .rb-head .lab .mi{font-size:1rem}
   .rb-q{font-size:.92rem;color:var(--ink);margin-top:7px;word-break:break-word}
+  .rb-q.rb-h1{font-family:var(--font-serif,inherit);font-size:1.45rem;line-height:1.25;font-weight:700}
+  .rb-q.rb-h2{font-family:var(--font-serif,inherit);font-size:1.15rem;line-height:1.3;font-weight:600}
+  .rb-body .paper{margin-bottom:12px}
   .rb-count{color:var(--slate);font-size:.82rem;margin-top:6px}
   .rb-close{position:absolute;top:12px;right:12px;border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:1.3rem;line-height:1}
   .rb-close:hover{color:var(--red)}
@@ -203,10 +206,10 @@
 
       <!-- ===== PUBLICATIONS ===== -->
       <section class="tabpane show" id="pane-publications">
-        <details class="logs" id="logsSection">
+        <details class="logs" id="logsSection" style="display:none">
           <summary><span class="mi">manage_search</span> View AI Search Logs &amp; Queries Used <span class="mi chev">expand_more</span></summary>
           <div class="logs-body">
-            <p class="cap">Queries executed &amp; papers collected — click a count to open that query's top matching papers in the side panel.</p>
+            <p class="cap">Your query and its extended queries: click a count to open that query's relevant papers in the side panel.</p>
             <div id="qrows"></div>
           </div>
         </details>
@@ -279,7 +282,7 @@
 <script src="js/config.js?v=20261106b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="js/supabaseClient.js?v=20261106a"></script>
-<script src="js/api.js?v=20261127d"></script>
+<script src="js/api.js?v=20261209a"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="js/logo.js?v=20261031b"></script>
 <script src="js/loader.js?v=20261103c"></script>
@@ -327,6 +330,7 @@
 
   // ---------- Publications ----------
   let QDATA=[], PAPERS=[], THRESHOLD=0.65;  // fallback == MIN_PAPER_SIMILARITY; backend overrides via pub.threshold
+  let LOGS_PUBLIC=false;  // /me: the search logs block is shown to every user
   let IS_ADMIN=false;  // set from /me; admins see the recency-adjusted AI score (ai_score_ranked)
   // Admins see the recency-nudged score (ai_score_ranked); everyone else sees the raw similarity.
   function aiScoreHTML(p){
@@ -343,15 +347,28 @@
     return `<span class="sep">|</span><span class="mi">bolt</span> Impact: <b>${v}</b>`;
   }
   const bar=$('rightbar'), gutter=$('gutter');
-  function openPanel(i){
+  // The query's papers past the match threshold, closest to that query first (older sessions kept a top 10 that may
+  // include papers below it, so they are filtered here too).
+  const qPassed = d => (d.papers||[]).filter(p=>Number(p.ai_score)>=THRESHOLD);
+  let RB_VIS=10, RB_LIST=[];
+  function openPanel(i, keep){
     const d=QDATA[i]; if(!d) return;
+    if(!keep) RB_VIS=10;
+    const passed=qPassed(d), orig=(i===0);   // the first entry is the original query, the rest its extended queries
     $('rbQuery').textContent=d.query;
-    $('rbCount').textContent=d.count+" matching papers · top matches";
-    $('rbBody').innerHTML=d.papers.map(p=>
-      `<div class="qres"><a ${p.link?`href="${esc(p.link)}" target="_blank" rel="noopener"`:""}>${esc(p.title)}</a>`+
-      `<div class="meta">${esc(p.authors)}${p.publisher?`<span style="margin:0 7px;color:#cfd2d6">|</span><span class="mi">book_ribbon</span> ${esc(p.publisher)}`:''}<span style="margin:0 7px;color:#cfd2d6">|</span><span class="mi">event</span> ${esc(p.year)}`+
-      `<span style="margin:0 7px;color:#cfd2d6">|</span><span class="mi">psychology</span> ${aiScoreHTML(p)}</div></div>`
-    ).join('') || '<p class="cap">No matches for this query.</p>';
+    $('rbQuery').className='rb-q '+(orig?'rb-h1':'rb-h2');
+    $('rbCount').textContent=(orig?'Original query':'Extended query')+' · '+
+      (passed.length ? `${passed.length} relevant paper${passed.length>1?'s':''}` : 'no papers above the match threshold');
+    RB_LIST=passed.slice(0,RB_VIS);
+    $('rbBody').innerHTML=RB_LIST.length
+      ? RB_LIST.map((p,k)=>paperHTML(p,k)).join('')+
+        (RB_VIS<passed.length ? `<div class="morewrap"><button class="morebtn" id="rbMore"><span class="mi">expand_more</span> See More Results</button>`+
+          `<div class="morenote">${RB_LIST.length} of ${passed.length} relevant papers shown</div></div>` : '')
+      : '<p class="cap">No papers above the match threshold for this query.</p>';
+    $('rbBody').querySelectorAll('.cite-btn').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();citeMain(el,RB_LIST[+el.dataset.i]);}));
+    $('rbBody').querySelectorAll('.cite-caret').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();openCite(el,RB_LIST[+el.dataset.i]);}));
+    if($('rbMore')) $('rbMore').addEventListener('click',()=>{ RB_VIS+=5; openPanel(i,true); });
+    refreshCiteLabels();
     bar.classList.add('show'); gutter.classList.add('show');
     document.querySelectorAll('.qbtn').forEach(b=>b.classList.toggle('active', b.dataset.q===String(i)));
   }
@@ -365,7 +382,7 @@
 
   function renderQrows(){
     const host=$('qrows');
-    host.innerHTML=QDATA.map((d,i)=>`<div class="qrow"><span class="qstr">${esc(d.query)}</span><button class="qbtn" data-q="${i}"><span class="mi">menu_book</span> ${d.count} papers</button></div>`).join('');
+    host.innerHTML=QDATA.map((d,i)=>`<div class="qrow"><span class="qstr">${i===0?'<b>'+esc(d.query)+'</b>':esc(d.query)}</span><button class="qbtn" data-q="${i}"><span class="mi">menu_book</span> ${qPassed(d).length} papers</button></div>`).join('');
     host.querySelectorAll('.qbtn').forEach(b=>b.addEventListener('click',()=>openPanel(+b.dataset.q)));
   }
   let SHOWN=[];
@@ -905,6 +922,7 @@
     try{ me=await window.SciCoAPI.me(); IS_ADMIN=!!(me&&me.is_admin); }catch(_){ /* non-admin / not signed in */ }
     $('tabDisc').style.display = IS_ADMIN ? '' : 'none';   // Gap Graph: admins only for now
     SITE_MODE = me && me.landscape_mode==='new' ? 'new' : 'old';
+    LOGS_PUBLIC = !!(me && me.query_logs_public);
     NAMING = (me && me.naming_prompt) || '';
     USER_PROJ = (me && me.map_projection) || 'pca';
     USER_TEXT = (me && me.map_text) || 'title';
@@ -924,7 +942,7 @@
       await loadMe();
       if(window.dgSetAdmin) window.dgSetAdmin(IS_ADMIN);   // the Gap Graph may already be on screen
       // Query internals (expanded queries + Boolean relaxation) are for admins only.
-      if(!IS_ADMIN && $('logsSection')) $('logsSection').style.display='none';
+      if($('logsSection')) $('logsSection').style.display = (IS_ADMIN || LOGS_PUBLIC) ? '' : 'none';   // admins, or everyone when an admin turned it on
       const pub=data.publications||{};
       THRESHOLD=pub.threshold||THRESHOLD; PAPERS=pub.papers||[]; QDATA=data.query_logs||[]; VISIBLE=10;
       TOPIC=data.topic_map||null;  // render instantly if already cached on the session

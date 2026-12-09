@@ -41,6 +41,7 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
 <div class="wrap">
   <div class="top"><h1>Eratost admin</h1><span class="mono" style="color:var(--muted)">waitlist and activity</span><span class="sp"></span>
     <input class="filter" id="q" placeholder="Filter: email, field, source…"/>
+    <label class="mono" id="qlWrap" style="display:none;align-items:center;gap:6px;cursor:pointer" title="Show 'View AI Search Logs &amp; Queries Used' on the results page to every user (off: admins only)"><input type="checkbox" id="qlogs"/> Search logs for all users</label>
     <button id="reload">Reload</button><button class="pri" id="csv">Download CSV</button></div>
   <div id="body"><div class="msg">Loading…</div></div>
 </div>
@@ -149,6 +150,12 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
       if (res.status === 403) { body.innerHTML = `<div class="msg">${esc(user.email)} is not an admin account.</div>`; return; }
       if (!res.ok) throw new Error("HTTP " + res.status);
       data = await res.json();
+      const s = data.settings || {}; $("qlogs").checked = !!s.query_logs_public; $("qlWrap").style.display = "inline-flex";
+      $("qlogs").onchange = async e => { const on = e.target.checked; e.target.disabled = true;
+        try { const r = await fetch(base + "/admin/query-logs", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ public: on }) });
+          if (!r.ok) throw new Error("HTTP " + r.status); e.target.checked = !!(await r.json()).query_logs_public; }
+        catch (err) { e.target.checked = !on; alert("Could not change the setting: " + (err.message || err)); }
+        e.target.disabled = false; };
       render();
     } catch (e) { body.innerHTML = `<div class="msg">Could not load: ${esc(e.message || e)}</div>`; }
   }

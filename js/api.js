@@ -38,13 +38,14 @@
     feedback(stars, comment) { return req("POST", "/feedback", { stars, comment: comment || "" }); },
     // Admins: how the Knowledge Landscape finds topics and sub-areas for every user ("old" | "new").
     setLandscapeMode(mode) { return req("POST", "/admin/landscape-mode", { mode }); },
+    setQueryLogsPublic(on) { return req("POST", "/admin/query-logs", { public: !!on }); },
     search(query, opts) {
       opts = opts || {};
       return req("POST", "/search", {
         query,
         depth: opts.depth || "shallow",
         creativity: opts.creativity != null ? opts.creativity : 0.3,
-        num_queries: opts.num_queries || 4,
+        num_queries: opts.num_queries || 5,   // extended queries besides the original one
       });
     },
     cite(paper) {
