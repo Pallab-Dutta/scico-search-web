@@ -348,7 +348,8 @@
     const dropped=new Set(a.dropped||[]), comps=Object.entries(a.blocks||{});
     const pr=a.prompt_id?`${e(a.prompt_id)} · ${a.prompt_custom?'admin-saved prompt':'prompts.py prompt'}`:'not recorded (search made before Dec 2026)';
     $('adminQueryBody').innerHTML=
-      `<div class="k">Searched with <button class="cp" data-cp="used">Copy</button>${dropped.size?` (relaxed: ${dropped.size} component${dropped.size>1?'s':''} dropped to reach 25 papers)`:''}</div><pre>${e(a.boolean||a.full_boolean)}</pre>`+
+      (dropped.size?`<div class="k">Relaxed: all ${comps.length} components together found under 25 papers, so every combination of ${comps.length-dropped.size} components was searched and their papers pooled. The broadest of those queries (used for "Get more"):</div>`:`<div class="k">Searched with all components</div>`)+
+      `<div class="k"><button class="cp" data-cp="used" style="margin-left:0">Copy</button></div><pre>${e(a.boolean||a.full_boolean)}</pre>`+
       (dropped.size&&a.full_boolean?`<div class="k">Full Boolean, all components <button class="cp" data-cp="full">Copy</button></div><pre>${e(a.full_boolean)}</pre>`:'')+
       (comps.length?`<div class="k">Components</div>`+comps.map(([k,t])=>`<div><span class="chip${dropped.has(k)?' off':''}" title="${dropped.has(k)?'dropped':'kept'}"><b>${e(k)}</b></span> ${(t||[]).map(x=>`<span class="chip">${e(String(x).replace(/^"|"$/g,''))}</span>`).join('')}</div>`).join(''):'')+
       `<div class="k" style="margin-top:10px">OpenAlex: ${e(FIELDS[f]||f||'not recorded')} · Boolean · ${f?stem:'?'} &nbsp;|&nbsp; Prompt: ${pr}${a.model?' · '+e(a.model):''}</div>`;
