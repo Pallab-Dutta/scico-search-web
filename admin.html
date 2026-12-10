@@ -35,6 +35,7 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
 .pill.pro{background:#e6eef7}.pill.max{background:var(--red-soft);color:var(--accent-dark)}.pill.team{background:#e7f2e4}.pill.dev{background:#f3ecdf;color:#7a5a1e}
 .msg{padding:40px;text-align:center;color:var(--muted)}.filter{padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:#fff;min-width:220px}
 .hot{color:var(--accent-dark);font-weight:600}
+tr.out td{opacity:.45}tr.out td:first-child{opacity:1}td input.cnt{cursor:pointer;width:16px;height:16px}
 .bp{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin:0 0 14px}
 .bp summary{cursor:pointer;font:700 1rem "Cutive Mono",monospace}.bp summary .st{font-weight:400;color:var(--muted);font-size:.85rem;margin-left:8px}
 .bp-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;margin-top:10px}@media(max-width:900px){.bp-grid{grid-template-columns:1fr}}
@@ -88,12 +89,13 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
   const day = t => t ? String(t).slice(0, 10) : "";
   const ago = t => { if (!t) return ""; const d = (Date.now() - new Date(t)) / 864e5; return d < 1 ? "today" : d < 2 ? "yesterday" : Math.round(d) + " d ago"; };
-  let data = null, tab = "waitlist", sortKey = null, sortDir = -1;
+  let data = null, tab = "waitlist", sortKey = null, sortDir = -1, NC = new Set(), counted = null;
+  const isOut = r => !!r.developer || NC.has(String(r.email || "").toLowerCase());   // left out of every number
 
   // One row per person for each tab, with the activity flattened into columns.
   const use = (a, f) => (a && a.usage && a.usage[f]) || 0;
   const COLS = {
-    waitlist: [["#", r => r.id], ["joined", r => day(r.created_at)], ["email", r => r.email], ["name", r => r.name], ["plan", r => r.plan],
+    waitlist: [["counted", r => !NC.has(String(r.email || "").toLowerCase())], ["#", r => r.id], ["joined", r => day(r.created_at)], ["email", r => r.email], ["name", r => r.name], ["plan", r => r.plan],
       ["billing", r => r.period], ["role", r => r.role], ["field", r => r.field], ["team", r => r.team_size], ["source", r => r.source],
       ["campaign", r => r.campaign], ["page", r => r.page], ["country", r => r.country || ""], ["time zone", r => r.timezone],
       ["account", r => r.has_account ? (r.plan_now || "free") : ""], ["dev", r => r.developer ? "developer" : ""], ["searches", r => r.activity ? r.activity.sessions : 0],
@@ -108,7 +110,7 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
       ["first view", r => r.first_view_at || ""], ["last view", r => r.last_view_at || ""],
       ["waitlist joins", r => ((data && data.waitlist) || []).filter(w => w.report_id === r.id).length],
       ["link", r => "https://eratost.scicoagent.com/report.html?id=" + r.id], ["expires", r => day(r.expires_at)]],
-    users: [["joined", r => day(r.created_at)], ["email", r => r.email], ["plan", r => r.plan],
+    users: [["counted", r => !NC.has(String(r.email || "").toLowerCase())], ["joined", r => day(r.created_at)], ["email", r => r.email], ["plan", r => r.plan],
       ["dev", r => r.developer ? "developer" + (r.developer_until ? " until " + day(r.developer_until) : "") : ""], ["on waitlist", r => r.on_waitlist ? "yes" : ""],
       ["searches", r => r.activity ? r.activity.sessions : 0], ["quick", r => use(r.activity, "shallow_search")], ["deep", r => use(r.activity, "deep_search")],
       ["gap graphs", r => use(r.activity, "research_gap")], ["PI finder", r => use(r.activity, "pi_profiling")],
@@ -141,9 +143,10 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
 
   function render() {
     if (!data) return;
-    // Developer accounts (the owner's own test accounts) are listed in the tables but left out of every number.
-    const wl = (data.waitlist || []).filter(w => !w.developer), us = (data.users || []).filter(u => !u.developer);
-    const nDev = (data.developers || []).length;
+    // Developer accounts and unticked ("not counted") accounts, e.g. the owner's own, are listed in the tables
+    // (greyed) but left out of every number.
+    const wl = (data.waitlist || []).filter(w => !isOut(w)), us = (data.users || []).filter(u => !isOut(u));
+    const nDev = (data.developers || []).length, nOut = nDev + NC.size;
     const wk = Date.now() - 7 * 864e5;
     const active7 = us.filter(u => u.activity && u.activity.last && new Date(u.activity.last) > wk).length;
     const wlActive = wl.filter(w => w.activity && w.activity.sessions > 0).length;
@@ -156,10 +159,11 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
       <div class="bars">${bars("Plan interest", count(wl, w => w.plan))}${bars("Billing", count(wl, w => w.period))}${bars("Role", count(wl, w => w.role))}
         ${bars("Source (outreach tag)", count(wl, w => w.source))}${bars("Country / time zone", count(wl, w => w.country || w.timezone))}</div>
       <div class="tabs"><button data-t="waitlist" class="${tab === "waitlist" ? "on" : ""}">Waitlist (${wl.length})</button><button data-t="users" class="${tab === "users" ? "on" : ""}">All users (${us.length})</button><button data-t="reports" class="${tab === "reports" ? "on" : ""}">Reports (${(data.reports || []).length})</button><button data-t="signins" class="${tab === "signins" ? "on" : ""}">Sign-ins</button><button data-t="developers" class="${tab === "developers" ? "on" : ""}">Developers (${nDev})</button>
-        <span class="sp"></span><span style="color:var(--muted);align-self:center">${list.length} shown · click a column to sort${nDev ? " · developer accounts are not counted in the numbers above" : ""}</span></div>
+        <span class="sp"></span><span style="color:var(--muted);align-self:center">${list.length} shown · click a column to sort${nOut ? " · developer and unticked accounts are not counted in the numbers above" : ""}</span></div>
       <div class="tw"><table><thead><tr>${cols.map(([h], i) => `<th data-i="${i}">${esc(h)}${sortKey === i ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
-      <tbody>${list.map(o => `<tr>${o.v.map((v, i) => {
+      <tbody>${list.map(o => `<tr class="${(tab === "waitlist" || tab === "users") && isOut(o.r) ? "out" : ""}">${o.v.map((v, i) => {
         const h = cols[i][0];
+        if (h === "counted") return `<td><input type="checkbox" class="cnt" data-e="${esc(o.r.email || "")}" ${v ? "checked" : ""} title="Untick to leave this account out of the numbers (e.g. your own accounts)"/></td>`;
         if (h === "plan" && v) return `<td><span class="pill ${esc(v)}">${esc(v)}</span></td>`;
         if (h === "dev" && v) return `<td><span class="pill dev">${esc(v)}</span></td>`;
         if (h === "last active") return `<td class="${v && new Date(v) > wk ? "hot" : ""}">${esc(ago(v))}</td>`;
@@ -168,6 +172,12 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
         if (h === "title") return `<td class="wrap">${esc(v)}</td>`;
         return `<td class="${h === "field" || h === "all usage" ? "wrap" : ""}">${esc(v == null ? "" : v)}</td>`;
       }).join("")}</tr>`).join("") || `<tr><td colspan="${cols.length}" class="msg">Nobody here yet.</td></tr>`}</tbody></table></div>`;
+    body.querySelectorAll("input.cnt").forEach(cb => cb.onchange = async () => {
+      const on = cb.checked; cb.disabled = true;
+      try { NC = new Set((await counted(cb.dataset.e, on)).not_counted || []); }
+      catch (err) { cb.checked = !on; alert("Could not change it: " + (err.message || err)); }
+      render();
+    });
     body.querySelectorAll(".tabs button[data-t]").forEach(b => b.onclick = () => { tab = b.dataset.t; sortKey = null; render(); });
     body.querySelectorAll("th").forEach(th => th.onclick = () => { const i = +th.dataset.i; sortDir = sortKey === i ? -sortDir : -1; sortKey = i; render(); });
   }
@@ -184,7 +194,10 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
       if (res.status === 403) { body.innerHTML = `<div class="msg">${esc(user.email)} is not an admin account.</div>`; return; }
       if (!res.ok) throw new Error("HTTP " + res.status);
       data = await res.json();
-      const s = data.settings || {}; $("qlogs").checked = !!s.query_logs_public; $("qlWrap").style.display = "inline-flex";
+      const s = data.settings || {}; NC = new Set(s.not_counted || []);
+      counted = async (email, on) => { const r = await fetch(base + "/admin/account-counted", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ email, counted: on }) });
+        if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); };
+      $("qlogs").checked = !!s.query_logs_public; $("qlWrap").style.display = "inline-flex";
       $("qlogs").onchange = async e => { const on = e.target.checked; e.target.disabled = true;
         try { const r = await fetch(base + "/admin/query-logs", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ public: on }) });
           if (!r.ok) throw new Error("HTTP " + r.status); e.target.checked = !!(await r.json()).query_logs_public; }
