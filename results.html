@@ -17,6 +17,9 @@
 <style>
   /* ---------- Publications ---------- */
   .logs{border:1px solid var(--line);border-radius:8px;margin:14px 0 4px;overflow:hidden}
+  .adq pre{white-space:pre-wrap;word-break:break-word;background:#f6f2ea;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;margin:4px 0 10px}
+  .adq .k{font-size:.82rem;color:var(--muted);margin:8px 0 2px}.adq .chip{display:inline-block;background:#dfe5e8;border-radius:999px;padding:1px 9px;margin:2px 3px 2px 0;font-size:.8rem}
+  .adq .chip.off{background:#f3dcd9;text-decoration:line-through}.adq .cp{font-size:.75rem;padding:0 9px;border:1px solid var(--line);border-radius:999px;background:#fff;cursor:pointer;margin-left:6px}
   .logs>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 14px;font-size:.92rem;font-weight:600;color:var(--ink);background:var(--bg-soft)}
   .logs>summary::-webkit-details-marker{display:none}
   .logs>summary .chev{margin-left:auto;color:var(--muted);transition:transform .15s}
@@ -206,6 +209,10 @@
 
       <!-- ===== PUBLICATIONS ===== -->
       <section class="tabpane show" id="pane-publications">
+        <details class="logs adq" id="adminQuery" style="display:none">
+          <summary><span class="mi">data_object</span> OpenAlex query (admin) <span class="mi chev">expand_more</span></summary>
+          <div class="logs-body" id="adminQueryBody"></div>
+        </details>
         <details class="logs" id="logsSection" style="display:none">
           <summary><span class="mi">manage_search</span> View AI Search Logs &amp; Queries Used <span class="mi chev">expand_more</span></summary>
           <div class="logs-body">
@@ -331,6 +338,23 @@
   // ---------- Publications ----------
   let QDATA=[], PAPERS=[], THRESHOLD=0.65;  // fallback == MIN_PAPER_SIMILARITY; backend overrides via pub.threshold
   let LOGS_PUBLIC=false;  // /me: the search logs block is shown to every user
+  // Admins only (the server sends admin_search to admins alone): the Boolean this search ran and how it was made.
+  function renderAdminQuery(a){
+    const box=$('adminQuery'); if(!box) return;
+    if(!IS_ADMIN || !a || !(a.boolean||a.full_boolean)){ box.style.display='none'; return; }
+    const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const FIELDS={'search.title_abstract_keywords':'title, abstract & keywords','search.title_and_abstract':'title & abstract','title_and_abstract.search':'title & abstract (filter)','title.search':'title only (filter)'};
+    const f=a.field||'', stem=/\.exact$/.test(f)?'stemming off':'stemming on';
+    const dropped=new Set(a.dropped||[]), comps=Object.entries(a.blocks||{});
+    const pr=a.prompt_id?`${e(a.prompt_id)} · ${a.prompt_custom?'admin-saved prompt':'prompts.py prompt'}`:'not recorded (search made before Dec 2026)';
+    $('adminQueryBody').innerHTML=
+      `<div class="k">Searched with <button class="cp" data-cp="used">Copy</button>${dropped.size?` (relaxed: ${dropped.size} component${dropped.size>1?'s':''} dropped to reach 25 papers)`:''}</div><pre>${e(a.boolean||a.full_boolean)}</pre>`+
+      (dropped.size&&a.full_boolean?`<div class="k">Full Boolean, all components <button class="cp" data-cp="full">Copy</button></div><pre>${e(a.full_boolean)}</pre>`:'')+
+      (comps.length?`<div class="k">Components</div>`+comps.map(([k,t])=>`<div><span class="chip${dropped.has(k)?' off':''}" title="${dropped.has(k)?'dropped':'kept'}"><b>${e(k)}</b></span> ${(t||[]).map(x=>`<span class="chip">${e(String(x).replace(/^"|"$/g,''))}</span>`).join('')}</div>`).join(''):'')+
+      `<div class="k" style="margin-top:10px">OpenAlex: ${e(FIELDS[f]||f||'not recorded')} · Boolean · ${f?stem:'?'} &nbsp;|&nbsp; Prompt: ${pr}${a.model?' · '+e(a.model):''}</div>`;
+    $('adminQueryBody').querySelectorAll('.cp').forEach(b=>b.onclick=ev=>{ ev.preventDefault(); navigator.clipboard.writeText(b.dataset.cp==='full'?a.full_boolean:(a.boolean||a.full_boolean)); b.textContent='Copied'; });
+    box.style.display='';
+  }
   let IS_ADMIN=false;  // set from /me; admins see the recency-adjusted AI score (ai_score_ranked)
   // Admins see the recency-nudged score (ai_score_ranked); everyone else sees the raw similarity.
   function aiScoreHTML(p){
@@ -950,6 +974,7 @@
       $('resQuery').textContent='"'+(data.base_query||'')+'"';
       $('resSummary').textContent=`${pub.total_matched||0} papers matched · ${pub.total_scored||0} scored · ${QDATA.length} queries · match threshold ${THRESHOLD}`;
       CV_RUNS=data.converge_runs||[]; STAGE2=data.stage2||null;
+      renderAdminQuery(data.admin_search);
       renderQrows(); renderPapers(); renderConverge(); renderStage2();
       _sessionDone();
     }catch(err){
