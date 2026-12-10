@@ -45,6 +45,12 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
 .bp .chip{display:inline-block;background:var(--slate-soft);border-radius:999px;padding:1px 9px;margin:2px 3px 2px 0;font-size:.8rem}
 .bp pre{white-space:pre-wrap;word-break:break-word;background:#f6f2ea;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12px;max-height:180px;overflow:auto}
 .bp ol{margin:4px 0 0;padding-left:20px;font-size:.85rem}
+.bp .hist{margin-top:14px;border-top:1px solid var(--border);padding-top:8px}.bp .hist h3{margin:0 0 6px;font:700 .95rem "Cutive Mono",monospace;display:flex;gap:10px;align-items:center}
+.bp .hist table td{white-space:normal;vertical-align:top}.bp .hist td.n{font-family:"Cutive Mono",monospace;white-space:nowrap}.bp .hist td.b{white-space:nowrap}
+.bp .hist td.b button{padding:1px 10px;font-size:.8rem}.bp .tag{display:inline-block;border-radius:999px;padding:0 8px;font:700 .72rem "Cutive Mono",monospace;background:#e7f2e4;margin-left:4px}
+.bp .tag.ed{background:var(--slate-soft)}
+.bp .diff{font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 10px;max-height:420px;overflow:auto;margin-top:8px}
+.bp .diff .a{background:#e3f1df}.bp .diff .d{background:#f6dedb;text-decoration:line-through;text-decoration-color:#c99}.bp .diff .s{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -59,7 +65,7 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
     <div class="bp-grid">
       <div>
         <textarea id="bpText" spellcheck="false"></textarea>
-        <div class="row"><button class="pri" id="bpSave">Use for all searches</button><button id="bpRevert" title="Throw away edits: back to the prompt searches use now">Undo my edits</button><button id="bpReset" title="Load the version in prompts.py (saving it removes your custom prompt)">Load prompts.py version</button></div>
+        <div class="row"><button id="bpKeep" title="Keep the editor text as a new version in the history (searches don't change)">Save version</button><button class="pri" id="bpSave" title="Every search uses the editor text from now on (it is also kept as a version)">Use for all searches</button><button id="bpDl" title="Download the editor text as a .txt file">Download</button><button id="bpReset" title="Put the prompts.py version in the editor (searches don't change until you press Use for all searches)">Reset to prompts.py</button><button id="bpRevert" title="Throw away edits: back to the prompt searches use now">Undo my edits</button></div>
       </div>
       <div>
         <div class="row" style="margin-top:0"><input id="bpQ" placeholder="A question to try the prompt on"/><button class="pri" id="bpTry">Try</button></div>
@@ -67,6 +73,9 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
         <div id="bpOut"></div>
       </div>
     </div>
+    <div class="hist"><h3>Versions <span class="note" style="font-family:Lora,serif;font-weight:400" id="bpHistN"></span><span class="sp"></span><button id="bpDlAll" style="padding:1px 10px;font-size:.8rem" title="Every version with its note, author and date, as one JSON file">Download all (JSON)</button></h3>
+      <div class="tw"><table><thead><tr><th>#</th><th>id</th><th>note</th><th>saved</th><th></th></tr></thead><tbody id="bpHist"></tbody></table></div>
+      <div id="bpDiff"></div></div>
   </details>
   <div id="body"><div class="msg">Loading…</div></div>
 </div>
@@ -195,7 +204,35 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
       if (!r.ok) throw new Error(j.detail || ("HTTP " + r.status));
       return j;
     };
-    const show = st => { bp = st;
+    const dl = (name, text, type) => { const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type: type || "text/plain" })); a.download = name; a.click(); };
+    const stamp = t => new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ");
+    // Line diff (longest common subsequence), git-style: from = older text, to = newer text.
+    const diff = (from, to) => {
+      const A = from.split("\n"), B = to.split("\n"), n = A.length, m = B.length, L = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+      for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+      const out = []; let i = 0, j = 0;
+      while (i < n || j < m) {
+        if (i < n && j < m && A[i] === B[j]) { out.push(["s", A[i]]); i++; j++; }
+        else if (i < n && (j >= m || L[i + 1][j] >= L[i][j + 1])) out.push(["d", A[i++]]);   // removed line first, as git does
+        else out.push(["a", B[j++]]);
+      }
+      const ch = out.filter(o => o[0] !== "s").length;
+      return { ch, html: out.map((o, k) => {              // unchanged lines far from any change fold to "…"
+        if (o[0] !== "s") return `<div class="${o[0]}">${o[0] === "a" ? "+ " : "- "}${esc(o[1]) || " "}</div>`;
+        const near = out.slice(Math.max(0, k - 2), k + 3).some(x => x[0] !== "s");
+        return near ? `<div class="s">  ${esc(o[1]) || " "}</div>` : (k && out[k - 1][0] === "s" && !out.slice(Math.max(0, k - 3), k + 2).some(x => x[0] !== "s") ? "" : `<div class="s">  …</div>`);
+      }).join("") };
+    };
+    const hist = () => {
+      const vs = bp.versions || [], ed = $("bpText").value.trim();
+      $("bpHistN").textContent = vs.length ? `${vs.length} saved, never deleted` : "none yet: Save version keeps the editor text here";
+      $("bpHist").innerHTML = vs.map(v => `<tr><td class="n">v${v.n}</td><td class="n">${esc(v.id)}${v.id === bp.live_id && bp.custom ? '<span class="tag">live</span>' : ""}${v.prompt.trim() === ed ? '<span class="tag ed">in editor</span>' : ""}</td>` +
+        `<td>${esc(v.note || "")}</td><td class="note">${esc(stamp(v.at))}<br>${esc(v.by || "")}</td>` +
+        `<td class="b"><button data-a="diff" data-n="${v.n}" title="What changes from this version to the editor text">Diff</button> <button data-a="load" data-n="${v.n}">Load</button> <button data-a="dl" data-n="${v.n}">Download</button> <button data-a="live" data-n="${v.n}">Make live</button></td></tr>`).join("") ||
+        `<tr><td colspan="5" class="note">No versions yet.</td></tr>`;
+    };
+    const show = st => { bp = st; hist();
       const edited = $("bpText").value.trim() !== st.prompt.trim();
       $("bpState").textContent = (st.custom ? "live: your version" + (st.by ? ", saved by " + st.by : "") + (st.at ? " on " + new Date(st.at * 1000).toLocaleString() : "")
         : "live: the prompts.py version") + (edited ? " · edited, not saved" : ""); };
@@ -204,11 +241,39 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
     $("bpText").oninput = () => show(bp);
     $("bpRevert").onclick = () => { $("bpText").value = bp.prompt; show(bp); };
     $("bpReset").onclick = () => { $("bpText").value = bp.default; show(bp); };
+    $("bpDl").onclick = () => dl("eratost_boolean_prompt_" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".txt", $("bpText").value);
+    $("bpDlAll").onclick = () => dl("eratost_boolean_prompt_versions_" + new Date().toISOString().slice(0, 10) + ".json",
+      JSON.stringify({ live_id: bp.custom ? bp.live_id : "prompts.py", prompts_py: bp.default, versions: bp.versions || [] }, null, 2), "application/json");
+    $("bpKeep").onclick = async () => {
+      const note = prompt("A note for this version (what changed, why):", ""); if (note === null) return;
+      $("bpKeep").disabled = true;
+      try { const j = await call("POST", "/admin/boolean-prompt/versions", { prompt: $("bpText").value, note });
+        bp.versions = j.versions; show(bp);
+        if (j.version.existing) alert(`This text is already saved as v${j.version.n} (${j.version.id}).`); }
+      catch (e) { alert("Could not save: " + (e.message || e)); }
+      $("bpKeep").disabled = false;
+    };
+    $("bpHist").onclick = async e => {
+      const b = e.target.closest("button[data-a]"); if (!b) return;
+      const v = (bp.versions || []).find(x => x.n === +b.dataset.n); if (!v) return;
+      if (b.dataset.a === "load") { $("bpText").value = v.prompt; show(bp); $("bpText").scrollIntoView({ behavior: "smooth", block: "center" }); }
+      if (b.dataset.a === "dl") dl(`eratost_boolean_prompt_v${v.n}_${v.id}.txt`, v.prompt);
+      if (b.dataset.a === "diff") { const d = diff(v.prompt, $("bpText").value.trim());
+        $("bpDiff").innerHTML = `<p class="note" style="margin:10px 0 0">From v${v.n} (${esc(v.id)}) to the editor text: ${d.ch ? d.ch + " changed line" + (d.ch > 1 ? "s" : "") : "identical"} <button id="bpDiffX" style="padding:0 10px;font-size:.8rem">Close</button></p>` + (d.ch ? `<div class="diff">${d.html}</div>` : "");
+        $("bpDiffX").onclick = () => { $("bpDiff").innerHTML = ""; }; }
+      if (b.dataset.a === "live") {
+        if (!confirm(`Use v${v.n} (${v.id}) for every search from now on?`)) return;
+        try { const st = await call("POST", "/admin/boolean-prompt", { prompt: v.prompt, note: v.note || ("v" + v.n) }); $("bpText").value = st.prompt; show(st); }
+        catch (err) { alert("Could not save: " + (err.message || err)); }
+      }
+    };
     $("bpSave").onclick = async () => {
       const txt = $("bpText").value;
-      if (!confirm(txt.trim() === bp.default.trim() ? "Go back to the prompts.py version for every search?" : "Use this prompt for every search from now on?")) return;
+      const back = txt.trim() === bp.default.trim();
+      if (!confirm(back ? "Go back to the prompts.py version for every search? (Your versions stay in the history.)" : "Use this prompt for every search from now on? (It is kept as a version too.)")) return;
+      const note = back ? "" : prompt("A note for this version (optional):", ""); if (note === null) return;
       $("bpSave").disabled = true;
-      try { const st = await call("POST", "/admin/boolean-prompt", { prompt: txt }); $("bpText").value = st.prompt; show(st); }
+      try { const st = await call("POST", "/admin/boolean-prompt", { prompt: txt, note }); $("bpText").value = st.prompt; show(st); }
       catch (e) { alert("Could not save: " + (e.message || e)); }
       $("bpSave").disabled = false;
     };
