@@ -35,6 +35,16 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
 .pill.pro{background:#e6eef7}.pill.max{background:var(--red-soft);color:var(--accent-dark)}.pill.team{background:#e7f2e4}.pill.dev{background:#f3ecdf;color:#7a5a1e}
 .msg{padding:40px;text-align:center;color:var(--muted)}.filter{padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:#fff;min-width:220px}
 .hot{color:var(--accent-dark);font-weight:600}
+.bp{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin:0 0 14px}
+.bp summary{cursor:pointer;font:700 1rem "Cutive Mono",monospace}.bp summary .st{font-weight:400;color:var(--muted);font-size:.85rem;margin-left:8px}
+.bp-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;margin-top:10px}@media(max-width:900px){.bp-grid{grid-template-columns:1fr}}
+.bp textarea{width:100%;min-height:460px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--border);border-radius:10px;padding:10px;background:#fff;resize:vertical}
+.bp .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.bp .row input{flex:1;min-width:200px;padding:6px 12px;border:1px solid var(--border);border-radius:999px}
+.bp .note{color:var(--muted);font-size:.82rem}.bp .err{color:var(--accent-dark)}
+.bp .comp{border-top:1px dashed var(--border);padding:8px 0}.bp .comp h4{margin:0 0 4px;font:700 .9rem "Cutive Mono",monospace;display:flex;gap:8px}.bp .comp h4 span{font-weight:400;color:var(--muted)}
+.bp .chip{display:inline-block;background:var(--slate-soft);border-radius:999px;padding:1px 9px;margin:2px 3px 2px 0;font-size:.8rem}
+.bp pre{white-space:pre-wrap;word-break:break-word;background:#f6f2ea;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12px;max-height:180px;overflow:auto}
+.bp ol{margin:4px 0 0;padding-left:20px;font-size:.85rem}
 </style>
 </head>
 <body>
@@ -43,6 +53,21 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
     <input class="filter" id="q" placeholder="Filter: email, field, source…"/>
     <label class="mono" id="qlWrap" style="display:none;align-items:center;gap:6px;cursor:pointer" title="Show 'View AI Search Logs &amp; Queries Used' on the results page to every user (off: admins only)"><input type="checkbox" id="qlogs"/> Search logs for all users</label>
     <button id="reload">Reload</button><button class="pri" id="csv">Download CSV</button></div>
+  <details class="bp" id="bp" style="display:none">
+    <summary>Boolean query prompt <span class="st" id="bpState"></span></summary>
+    <div class="note" style="margin-top:6px">Turns a user's question into the OpenAlex Boolean (components AND'ed, each component's terms OR'ed). The question is added after it as <code>User Query: …</code>. Try changes here first; nothing reaches users until you press "Use for all searches".</div>
+    <div class="bp-grid">
+      <div>
+        <textarea id="bpText" spellcheck="false"></textarea>
+        <div class="row"><button class="pri" id="bpSave">Use for all searches</button><button id="bpRevert" title="Throw away edits: back to the prompt searches use now">Undo my edits</button><button id="bpReset" title="Load the version in prompts.py (saving it removes your custom prompt)">Load prompts.py version</button></div>
+      </div>
+      <div>
+        <div class="row" style="margin-top:0"><input id="bpQ" placeholder="A question to try the prompt on"/><button class="pri" id="bpTry">Try</button></div>
+        <div class="note" style="margin-top:6px">Runs the prompt in the editor (saved or not) exactly as a search does, then asks OpenAlex how many papers match. A search narrows itself by dropping components while it finds fewer than 25 papers.</div>
+        <div id="bpOut"></div>
+      </div>
+    </div>
+  </details>
   <div id="body"><div class="msg">Loading…</div></div>
 </div>
 <script src="js/config.js?v=20261106b"></script>
@@ -156,9 +181,59 @@ td.wrap{white-space:normal;min-width:160px}tr:hover td{background:#fbf4ec}
           if (!r.ok) throw new Error("HTTP " + r.status); e.target.checked = !!(await r.json()).query_logs_public; }
         catch (err) { e.target.checked = !on; alert("Could not change the setting: " + (err.message || err)); }
         e.target.disabled = false; };
+      bpInit(base, token);
       render();
     } catch (e) { body.innerHTML = `<div class="msg">Could not load: ${esc(e.message || e)}</div>`; }
   }
+  // ---------- Boolean query prompt: edit, try, use for all searches ----------
+  let bp = null;
+  async function bpInit(base, token) {
+    const call = async (method, path, payload) => {
+      const r = await fetch(base + path, { method, headers: Object.assign({ Authorization: "Bearer " + token }, payload ? { "Content-Type": "application/json" } : {}),
+        body: payload ? JSON.stringify(payload) : undefined });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.detail || ("HTTP " + r.status));
+      return j;
+    };
+    const show = st => { bp = st;
+      const edited = $("bpText").value.trim() !== st.prompt.trim();
+      $("bpState").textContent = (st.custom ? "live: your version" + (st.by ? ", saved by " + st.by : "") + (st.at ? " on " + new Date(st.at * 1000).toLocaleString() : "")
+        : "live: the prompts.py version") + (edited ? " · edited, not saved" : ""); };
+    try { const st = await call("GET", "/admin/boolean-prompt"); $("bpText").value = st.prompt; show(st); $("bp").style.display = ""; }
+    catch (e) { return; }                                  // an older backend without the endpoint: keep the panel hidden
+    $("bpText").oninput = () => show(bp);
+    $("bpRevert").onclick = () => { $("bpText").value = bp.prompt; show(bp); };
+    $("bpReset").onclick = () => { $("bpText").value = bp.default; show(bp); };
+    $("bpSave").onclick = async () => {
+      const txt = $("bpText").value;
+      if (!confirm(txt.trim() === bp.default.trim() ? "Go back to the prompts.py version for every search?" : "Use this prompt for every search from now on?")) return;
+      $("bpSave").disabled = true;
+      try { const st = await call("POST", "/admin/boolean-prompt", { prompt: txt }); $("bpText").value = st.prompt; show(st); }
+      catch (e) { alert("Could not save: " + (e.message || e)); }
+      $("bpSave").disabled = false;
+    };
+    const run = async () => {
+      const q = $("bpQ").value.trim(); if (!q) { $("bpQ").focus(); return; }
+      const out = $("bpOut"); $("bpTry").disabled = true;
+      out.innerHTML = `<div class="note" style="margin-top:10px">Asking the model… (Gemini first, up to ~45 s)</div>`;
+      try {
+        const j = await call("POST", "/admin/boolean-prompt/try", { prompt: $("bpText").value, query: q });
+        if (j.error) { out.innerHTML = `<p class="err">${esc(j.error)}</p>`; return; }
+        const drop = Object.fromEntries((j.drop_one || []).map(d => [d.dropped, d.count]));
+        const n = v => v == null ? "?" : Number(v).toLocaleString();
+        out.innerHTML = `<p class="note" style="margin:10px 0 4px">${esc(j.model || "model ?")} · ${j.seconds} s · <b style="color:var(--text)">${n(j.count)} papers</b> on OpenAlex with all ${Object.keys(j.blocks).length} components</p>` +
+          Object.entries(j.blocks).map(([k, terms]) => `<div class="comp"><h4>${esc(k)} <span>${terms.length} terms${k in drop ? " · without it: " + n(drop[k]) + " papers" : ""}</span></h4>` +
+            terms.map(t => `<span class="chip">${esc(String(t).replace(/^"|"$/g, ""))}</span>`).join("") + `</div>`).join("") +
+          `<div class="comp"><h4>Boolean <span><button id="bpCopy" style="padding:0 10px">Copy</button></span></h4><pre id="bpBool">${esc(j.boolean)}</pre></div>` +
+          (j.top && j.top.length ? `<div class="comp"><h4>Top papers <span>OpenAlex relevance, all components</span></h4><ol>${j.top.map(p => `<li>${esc(p.title)} <span class="note">(${p.year || "?"}, ${n(p.cited)} cites)</span></li>`).join("")}</ol></div>` : "");
+        $("bpCopy").onclick = () => navigator.clipboard.writeText(j.boolean);
+      } catch (e) { out.innerHTML = `<p class="err">${esc(e.message || e)}</p>`; }
+      finally { $("bpTry").disabled = false; }
+    };
+    $("bpTry").onclick = run;
+    $("bpQ").onkeydown = e => { if (e.key === "Enter") run(); };
+  }
+
   $("q").addEventListener("input", render);
   $("reload").onclick = load;
   $("csv").onclick = () => {
