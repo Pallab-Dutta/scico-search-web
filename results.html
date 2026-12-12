@@ -359,6 +359,7 @@
       (a.relax_steps&&a.relax_steps.length?`<div class="k">Queries: ${a.relax_steps.map(t=>`${t.dropped.length?'without '+e(t.dropped.join(' + ')):'all components'}: ${t.count} found (pool ${t.pooled})`).join(' → ')}</div>`:'')+
       (a.boolean_input&&a.boolean_input.indexOf('\n')>0?`<details><summary class="k" style="cursor:pointer">Questions the Boolean was written from</summary><pre>${e(a.boolean_input)}</pre></details>`:'')+
       (a.rank_error?`<div class="k" style="color:#a33">Ranking failed, so the exhaustive relaxation ran: ${e(a.rank_error)}</div>`:'')+
+      (a.lite_models||a.expand_model?`<div class="k" style="margin-top:10px">Extended queries by: ${e(a.expand_model||'not recorded')}${a.lite_models?' · Flash-Lite first ('+e(a.lite_models.join(' → '))+', then Groq gpt-oss)':''}${a.lite_error?' · Flash-Lite failed: '+e(a.lite_error):''}</div>`:'')+
       `<div class="k" style="margin-top:10px">OpenAlex: ${e(FIELDS[f]||f||'not recorded')} · Boolean · ${f?stem:'?'} &nbsp;|&nbsp; Prompt: ${pr}${a.model?' · '+e(a.model):''}</div>`;
     $('adminQueryBody').querySelectorAll('.cp').forEach(b=>b.onclick=ev=>{ ev.preventDefault(); navigator.clipboard.writeText(b.dataset.cp==='full'?a.full_boolean:(a.boolean||a.full_boolean)); b.textContent='Copied'; });
     box.style.display='';
