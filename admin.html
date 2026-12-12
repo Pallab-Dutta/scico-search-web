@@ -59,6 +59,7 @@ tr.out td{opacity:.45}tr.out td:first-child{opacity:1}td input.cnt{cursor:pointe
   <div class="top"><h1>Eratost admin</h1><span class="mono" style="color:var(--muted)">waitlist and activity</span><span class="sp"></span>
     <input class="filter" id="q" placeholder="Filter: email, field, source…"/>
     <label class="mono" id="qlWrap" style="display:none;align-items:center;gap:6px;cursor:pointer" title="Show 'View AI Search Logs &amp; Queries Used' on the results page to every user (off: admins only)"><input type="checkbox" id="qlogs"/> Search logs for all users</label>
+    <label class="mono" id="rrWrap" style="display:none;align-items:center;gap:6px" title="Ranked relaxation: the Boolean is written from the question + 4 extended queries, its components are ranked by gemini-decision-1, and relaxation drops the least central one first (instead of trying every combination)">Ranked relaxation <select id="rrMode"><option value="admins">admins only</option><option value="all">everyone</option><option value="off">off</option></select></label>
     <button id="reload">Reload</button><button class="pri" id="csv">Download CSV</button></div>
   <details class="bp" id="bp" style="display:none">
     <summary>Boolean query prompt <span class="st" id="bpState"></span></summary>
@@ -202,6 +203,12 @@ tr.out td{opacity:.45}tr.out td:first-child{opacity:1}td input.cnt{cursor:pointe
         try { const r = await fetch(base + "/admin/query-logs", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ public: on }) });
           if (!r.ok) throw new Error("HTTP " + r.status); e.target.checked = !!(await r.json()).query_logs_public; }
         catch (err) { e.target.checked = !on; alert("Could not change the setting: " + (err.message || err)); }
+        e.target.disabled = false; };
+      $("rrMode").value = s.ranked_relax || "admins"; $("rrWrap").style.display = "inline-flex";
+      $("rrMode").onchange = async e => { const mode = e.target.value, prev = s.ranked_relax || "admins"; e.target.disabled = true;
+        try { const r = await fetch(base + "/admin/ranked-relax", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ mode }) });
+          if (!r.ok) throw new Error("HTTP " + r.status); s.ranked_relax = e.target.value = (await r.json()).ranked_relax; }
+        catch (err) { e.target.value = prev; alert("Could not change the setting: " + (err.message || err)); }
         e.target.disabled = false; };
       bpInit(base, token);
       render();
