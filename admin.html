@@ -67,6 +67,8 @@ tr.out td{opacity:.45}tr.out td:first-child{opacity:1}td input.cnt{cursor:pointe
     <button id="reload">Reload</button><button class="pri" id="csv">Download CSV</button></div>
   <details class="bp" id="bp" style="display:none">
     <summary>Boolean query prompt <span class="st" id="bpState"></span></summary>
+    <div class="row" style="margin-top:6px"><label class="mono" style="display:inline-flex;align-items:center;gap:6px">Prompt <select id="bpKind"><option value="boolean">Saved Boolean prompt (switch off)</option><option value="dyn_specf">Dynamic: STEP 2 SPECF (specific question)</option><option value="dyn_broad">Dynamic: STEP 2 BROAD (broad area)</option></select></label></div>
+    <div class="note" id="bpKindNote" style="margin-top:6px;display:none">Dynamic prompt flow: a search sends STEP1 from prompts_dynamic.py, then this STEP 2 text, then <code>User Query: …</code>. Try runs STEP1 + the editor text. "Use for all searches" makes it live for every search the Dynamic prompt switch covers.</div>
     <div class="note" style="margin-top:6px">Turns a user's question into the OpenAlex Boolean (components AND'ed, each component's terms OR'ed). The question is added after it as <code>User Query: …</code>. Try changes here first; nothing reaches users until you press "Use for all searches".</div>
     <div class="bp-grid">
       <div>
@@ -283,19 +285,32 @@ tr.out td{opacity:.45}tr.out td:first-child{opacity:1}td input.cnt{cursor:pointe
     const show = st => { bp = st; hist();
       const edited = $("bpText").value.trim() !== st.prompt.trim();
       $("bpState").textContent = (st.custom ? "live: your version" + (st.by ? ", saved by " + st.by : "") + (st.at ? " on " + new Date(st.at * 1000).toLocaleString() : "")
-        : "live: the prompts.py version") + (edited ? " · edited, not saved" : ""); };
+        : "live: the " + (st.kind && st.kind !== "boolean" ? "prompts_dynamic.py" : "prompts.py") + " version") + (edited ? " · edited, not saved" : ""); };
+    let kind = "boolean";                                  // which prompt the editor holds (boolean | dyn_specf | dyn_broad)
+    const src = () => kind === "boolean" ? "prompts.py" : "prompts_dynamic.py";
+    const label = () => { $("bpReset").textContent = "Reset to " + src(); $("bpKindNote").style.display = kind === "boolean" ? "none" : ""; };
     try { const st = await call("GET", "/admin/boolean-prompt"); $("bpText").value = st.prompt; show(st); $("bp").style.display = ""; }
     catch (e) { return; }                                  // an older backend without the endpoint: keep the panel hidden
+    $("bpKind").onchange = async e => {
+      const next = e.target.value;
+      if ($("bpText").value.trim() !== bp.prompt.trim() && !confirm("Your edits to this prompt are not saved. Switch anyway?")) { e.target.value = kind; return; }
+      e.target.disabled = true;
+      try { const st = await call("GET", "/admin/boolean-prompt?kind=" + encodeURIComponent(next));
+        if (!st.kind && next !== "boolean") throw new Error("this backend has no dynamic prompts yet");
+        kind = next; $("bpText").value = st.prompt; $("bpDiff").innerHTML = ""; $("bpOut").innerHTML = ""; show(st); label(); }
+      catch (err) { e.target.value = kind; alert("Could not load the prompt: " + (err.message || err)); }
+      e.target.disabled = false;
+    };
     $("bpText").oninput = () => show(bp);
     $("bpRevert").onclick = () => { $("bpText").value = bp.prompt; show(bp); };
     $("bpReset").onclick = () => { $("bpText").value = bp.default; show(bp); };
-    $("bpDl").onclick = () => dl("eratost_boolean_prompt_" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".txt", $("bpText").value);
-    $("bpDlAll").onclick = () => dl("eratost_boolean_prompt_versions_" + new Date().toISOString().slice(0, 10) + ".json",
-      JSON.stringify({ live_id: bp.custom ? bp.live_id : "prompts.py", prompts_py: bp.default, versions: bp.versions || [] }, null, 2), "application/json");
+    $("bpDl").onclick = () => dl("eratost_" + kind + "_prompt_" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".txt", $("bpText").value);
+    $("bpDlAll").onclick = () => dl("eratost_" + kind + "_prompt_versions_" + new Date().toISOString().slice(0, 10) + ".json",
+      JSON.stringify({ kind, live_id: bp.custom ? bp.live_id : src(), prompts_py: bp.default, versions: bp.versions || [] }, null, 2), "application/json");
     $("bpKeep").onclick = async () => {
       const note = prompt("A note for this version (what changed, why):", ""); if (note === null) return;
       $("bpKeep").disabled = true;
-      try { const j = await call("POST", "/admin/boolean-prompt/versions", { prompt: $("bpText").value, note });
+      try { const j = await call("POST", "/admin/boolean-prompt/versions", { prompt: $("bpText").value, note, kind });
         bp.versions = j.versions; show(bp);
         if (j.version.existing) alert(`This text is already saved as v${j.version.n} (${j.version.id}).`); }
       catch (e) { alert("Could not save: " + (e.message || e)); }
@@ -311,17 +326,17 @@ tr.out td{opacity:.45}tr.out td:first-child{opacity:1}td input.cnt{cursor:pointe
         $("bpDiffX").onclick = () => { $("bpDiff").innerHTML = ""; }; }
       if (b.dataset.a === "live") {
         if (!confirm(`Use v${v.n} (${v.id}) for every search from now on?`)) return;
-        try { const st = await call("POST", "/admin/boolean-prompt", { prompt: v.prompt, note: v.note || ("v" + v.n) }); $("bpText").value = st.prompt; show(st); }
+        try { const st = await call("POST", "/admin/boolean-prompt", { prompt: v.prompt, note: v.note || ("v" + v.n), kind }); $("bpText").value = st.prompt; show(st); }
         catch (err) { alert("Could not save: " + (err.message || err)); }
       }
     };
     $("bpSave").onclick = async () => {
       const txt = $("bpText").value;
       const back = txt.trim() === bp.default.trim();
-      if (!confirm(back ? "Go back to the prompts.py version for every search? (Your versions stay in the history.)" : "Use this prompt for every search from now on? (It is kept as a version too.)")) return;
+      if (!confirm(back ? "Go back to the " + src() + " version for every search? (Your versions stay in the history.)" : "Use this prompt for every search from now on? (It is kept as a version too.)")) return;
       const note = back ? "" : prompt("A note for this version (optional):", ""); if (note === null) return;
       $("bpSave").disabled = true;
-      try { const st = await call("POST", "/admin/boolean-prompt", { prompt: txt, note }); $("bpText").value = st.prompt; show(st); }
+      try { const st = await call("POST", "/admin/boolean-prompt", { prompt: txt, note, kind }); $("bpText").value = st.prompt; show(st); }
       catch (e) { alert("Could not save: " + (e.message || e)); }
       $("bpSave").disabled = false;
     };
@@ -330,7 +345,7 @@ tr.out td{opacity:.45}tr.out td:first-child{opacity:1}td input.cnt{cursor:pointe
       const out = $("bpOut"); $("bpTry").disabled = true;
       out.innerHTML = `<div class="note" style="margin-top:10px">Asking the model… (Gemini first, up to ~45 s)</div>`;
       try {
-        const j = await call("POST", "/admin/boolean-prompt/try", { prompt: $("bpText").value, query: q });
+        const j = await call("POST", "/admin/boolean-prompt/try", { prompt: $("bpText").value, query: q, kind });
         if (j.error) { out.innerHTML = `<p class="err">${esc(j.error)}</p>`; return; }
         const drop = Object.fromEntries((j.drop_one || []).map(d => [d.dropped, d.count]));
         const n = v => v == null ? "?" : Number(v).toLocaleString();
