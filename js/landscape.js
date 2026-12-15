@@ -755,7 +755,7 @@
       };
       const X = t => esc(t);
       // header: the query
-      const qLines = qText ? wrap(qText, 30, W - PAD * 2, 600) : [];
+      const qLines = qText ? wrap(qText, 30, W - PAD * 2 - 340, 600) : [];
       let y = PAD;
       let head = `<text x="${PAD}" y="${y + 18}" font-family="${FONT}" font-size="18" font-weight="600" fill="#6b6a66" letter-spacing="1.5">KNOWLEDGE LANDSCAPE</text>`;
       y += 30;
@@ -801,16 +801,23 @@
         by += h + 14;
       });
       if (!gaps.length) rows += `<text x="${cx0}" y="${by + 22}" font-family="${FONT}" font-size="18" fill="#6b6a66">No prominent gap between topics.</text>`;
-      // legend + credit under the map
-      const ly = mapY + MAP + 30;
-      let leg = `<text x="${PAD}" y="${ly + 18}" font-family="${FONT}" font-size="19" font-weight="600" fill="${INK}">Knowledge density</text>`;
-      for (let i = 0; i < 7; i++) leg += `<rect x="${PAD + 190 + i * 40}" y="${ly + 2}" width="36" height="18" rx="3" fill="${tint(GREY, (0.05 + (i / 6) * (MAXA - 0.05)).toFixed(3))}"/>`;
-      leg += `<text x="${PAD + 190}" y="${ly + 42}" font-family="${FONT}" font-size="15" fill="#6b6a66">low</text><text x="${PAD + 190 + 276}" y="${ly + 42}" text-anchor="end" font-family="${FONT}" font-size="15" fill="#6b6a66">high</text>`;
-      leg += `<g transform="translate(${PAD + 560} ${ly + 24}) scale(1.3)"><path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></g><text x="${PAD + 584}" y="${ly + 18}" font-family="${FONT}" font-size="19" fill="${INK}">your query</text>`;
-      if (showAu && pins.length) leg += `<g transform="translate(${PAD + 760} ${ly + 30}) scale(.85)"><path d="${APIN}" fill="#fff" stroke="${GREY}" stroke-width="2"/><circle cy="-26" r="10.5" fill="${GREY}"/></g><text x="${PAD + 784}" y="${ly + 18}" font-family="${FONT}" font-size="19" fill="${INK}">expert (Experts ranking)</text>`;
-      leg += `<text x="${W - PAD}" y="${ly + 18}" text-anchor="end" font-family="${FONT}" font-size="19" font-weight="600" fill="${INK}">Eratost</text>` +
-        `<text x="${W - PAD}" y="${ly + 42}" text-anchor="end" font-family="${FONT}" font-size="15" fill="#6b6a66">search.scicoagent.com</text>`;
-      const H = Math.max(ly + 60, by) + PAD;
+      // legend: under the blocks in the right column; credit: top right
+      let ly = by + 30, leg = "";
+      leg += `<text x="${cx0}" y="${ly + 24}" font-family="${FONT}" font-size="26" font-weight="600" fill="${INK}">Knowledge density</text>`;
+      ly += 40;
+      for (let i = 0; i < 7; i++) leg += `<rect x="${cx0 + i * 56}" y="${ly}" width="50" height="24" rx="4" fill="${tint(GREY, (0.05 + (i / 6) * (MAXA - 0.05)).toFixed(3))}" stroke="${RULE}" stroke-width="1"/>`;
+      leg += `<text x="${cx0}" y="${ly + 52}" font-family="${FONT}" font-size="20" fill="#6b6a66">low</text><text x="${cx0 + 6 * 56 + 50}" y="${ly + 52}" text-anchor="end" font-family="${FONT}" font-size="20" fill="#6b6a66">high</text>`;
+      ly += 90;
+      leg += `<g transform="translate(${cx0 + 14} ${ly + 30}) scale(1.6)"><path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></g><text x="${cx0 + 46}" y="${ly + 10}" font-family="${FONT}" font-size="24" fill="${INK}">your query</text>`;
+      ly += 50;
+      if (showAu && pins.length) {
+        leg += `<g transform="translate(${cx0 + 14} ${ly + 34}) scale(1)"><path d="${APIN}" fill="#fff" stroke="${GREY}" stroke-width="2"/><circle cy="-26" r="10.5" fill="${GREY}"/></g><text x="${cx0 + 46}" y="${ly + 10}" font-family="${FONT}" font-size="24" fill="${INK}">expert (Experts ranking)</text>`;
+        ly += 50;
+      }
+      by = ly;
+      leg += `<a href="https://search.scicoagent.com" target="_blank"><text x="${W - PAD}" y="${PAD + 30}" text-anchor="end" font-family="${FONT}" font-size="34" font-weight="700" fill="${INK}">Eratost</text>` +
+        `<text x="${W - PAD}" y="${PAD + 62}" text-anchor="end" font-family="${FONT}" font-size="22" fill="#4a4945">search.scicoagent.com</text></a>`;
+      const H = Math.max(mapY + MAP, by) + PAD;
       const doc = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
         `<rect width="${W}" height="${H}" fill="#fff"/>${head}${mapSVG}${rows}${leg}</svg>`;
       const url = URL.createObjectURL(new Blob([doc], { type: "image/svg+xml;charset=utf-8" }));
