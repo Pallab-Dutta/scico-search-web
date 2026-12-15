@@ -249,7 +249,11 @@
     if (!mode && opts.devToggle) { try { mode = localStorage.getItem("eratost_kl_mode"); } catch (_) {} }
     mode = mode === "new" || mode === "old" ? mode : siteMode;
     const OLD = mode === "old";
-    const clusters = tm.clusters || [], gaps = tm.gaps || [], points = tm.points || [];
+    const clusters = tm.clusters || [], points = tm.points || [];
+    // A gap repeated under the same name at (almost) the same spot is one gap: maps made before the backend
+    // merged one valley's saddles (engine._find_valleys, 2026-12-16) can hold it twice.
+    const gaps = (tm.gaps || []).filter((g, i, all) => !all.slice(0, i).some(h =>
+      String(h.label || "") === String(g.label || "") && Math.hypot((h.x || 0) - (g.x || 0), (h.y || 0) - (g.y || 0)) < 0.06));
     const known = new Set(clusters.map(c => c.id));
     const grid = tm.grid && tm.grid.length > 1 ? tm.grid : null;
     const f = grid ? sampler(grid) : () => 0;
