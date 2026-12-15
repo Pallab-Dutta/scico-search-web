@@ -8,6 +8,7 @@
 
    window.KnowledgeLandscape.render(host, tm, {lookup(point) -> paper|null, onGap(i)}) */
 (function () {
+  const QRED = "#e0352b";   // the query pin: location-pin red (owner, 2026-12-15)
   const PAPER = "#fbf7ef", RULE = "#e3e2de", INK = "#0b0b0b", GREY = "#52514e", UNCL = "#a3a29b";
   const COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#7E6BA8", "#C98A3E", "#4C9AA6"];
   const NAMERS = [["", "Auto (Qwen first)"], ["qwen/qwen3.8-27b", "qwen3.8-27b"], ["openai/gpt-oss-20b", "gpt-oss-20b"], ["openai/gpt-oss-120b", "gpt-oss-120b"]];
@@ -68,7 +69,7 @@
 .kl-gap.on .dia{fill:${INK}}
 .kl-q{cursor:pointer}
 .kl-q .pinb{transition:transform .15s}
-.kl-q.on .pinb{transform:scale(1.3)}
+.kl-q.on .pinb{transform:scale(1.6)}
 /* The rows are centred on the MAP's centre (placeList in render, via margin-top): a list taller than the map rises
    beside the legend (negative margin, which also keeps the map's row from growing), never above the legend's top. */
 .kl-list{grid-area:list;display:flex;flex-direction:column;gap:6px;align-self:start}
@@ -351,7 +352,7 @@
     }).join("");
     const q = tm.query || {}, qx = clamp01(q.x != null ? q.x : 0.5) * V, qy = clamp01(q.y != null ? q.y : 0.5) * V;
     const PIN = "M0,0 C-1.5,-5 -9,-10 -9,-18 A9,9 0 1 1 9,-18 C9,-10 1.5,-5 0,0 Z";
-    const star = `<g class="kl-q" transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})"><g class="pinb"><path d="${PIN}" fill="${INK}" stroke="${PAPER}" stroke-width="1.5"/>` +
+    const star = `<g class="kl-q" transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})"><g class="pinb" transform="scale(1.3)"><path d="${PIN}" fill="${QRED}" stroke="${PAPER}" stroke-width="1.5"/>` +
       `<circle cy="-18" r="3.6" fill="${PAPER}"/></g><title>your query</title></g>`;
     const uid = "kl" + Math.random().toString(36).slice(2, 8);
     // ---- admin: author pins + zoom (owner, 2026-12-15) ----
@@ -476,7 +477,7 @@
       })() : "") : "";
     host.innerHTML = `<div class="kl">${toggle}<div class="kl-grid">` +   // no heading: the tab already says it
       `<div class="kl-legend"><div class="den"><b>Knowledge density</b><span class="kl-steps">${swatches}</span><div class="ends"><span>low</span><span>high</span></div></div>` +
-      `<div class="qry"><b style="display:flex;align-items:center;gap:6px"><svg width="11" height="15" viewBox="-10 -28 20 29"><path d="${PIN}" fill="${INK}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></svg>your query</b>` +
+      `<div class="qry"><b style="display:flex;align-items:center;gap:6px"><svg width="11" height="15" viewBox="-10 -28 20 29"><path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></svg>your query</b>` +
       `<div class="q">${qText ? esc(qText) : "the pin on the map"}</div></div></div>` +
       `<div class="kl-map"><svg viewBox="-2 -2 ${V + 4} ${V + 4}" role="img" aria-label="Knowledge landscape: ${points.length} papers in ${clusters.length} topics">` +
       `<defs><clipPath id="${uid}"><rect x="0" y="0" width="${V}" height="${V}" rx="6"/></clipPath></defs>` +
@@ -805,7 +806,7 @@
       let leg = `<text x="${PAD}" y="${ly + 18}" font-family="${FONT}" font-size="19" font-weight="600" fill="${INK}">Knowledge density</text>`;
       for (let i = 0; i < 7; i++) leg += `<rect x="${PAD + 190 + i * 40}" y="${ly + 2}" width="36" height="18" rx="3" fill="${tint(GREY, (0.05 + (i / 6) * (MAXA - 0.05)).toFixed(3))}"/>`;
       leg += `<text x="${PAD + 190}" y="${ly + 42}" font-family="${FONT}" font-size="15" fill="#6b6a66">low</text><text x="${PAD + 190 + 276}" y="${ly + 42}" text-anchor="end" font-family="${FONT}" font-size="15" fill="#6b6a66">high</text>`;
-      leg += `<g transform="translate(${PAD + 560} ${ly + 24}) scale(1.3)"><path d="${PIN}" fill="${INK}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></g><text x="${PAD + 584}" y="${ly + 18}" font-family="${FONT}" font-size="19" fill="${INK}">your query</text>`;
+      leg += `<g transform="translate(${PAD + 560} ${ly + 24}) scale(1.3)"><path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></g><text x="${PAD + 584}" y="${ly + 18}" font-family="${FONT}" font-size="19" fill="${INK}">your query</text>`;
       if (showAu && pins.length) leg += `<g transform="translate(${PAD + 760} ${ly + 30}) scale(.85)"><path d="${APIN}" fill="#fff" stroke="${GREY}" stroke-width="2"/><circle cy="-26" r="10.5" fill="${GREY}"/></g><text x="${PAD + 784}" y="${ly + 18}" font-family="${FONT}" font-size="19" fill="${INK}">expert (Experts ranking)</text>`;
       leg += `<text x="${W - PAD}" y="${ly + 18}" text-anchor="end" font-family="${FONT}" font-size="19" font-weight="600" fill="${INK}">Eratost</text>` +
         `<text x="${W - PAD}" y="${ly + 42}" text-anchor="end" font-family="${FONT}" font-size="15" fill="#6b6a66">search.scicoagent.com</text>`;
