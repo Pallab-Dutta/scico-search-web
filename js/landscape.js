@@ -352,7 +352,9 @@
     }).join("");
     const q = tm.query || {}, qx = clamp01(q.x != null ? q.x : 0.5) * V, qy = clamp01(q.y != null ? q.y : 0.5) * V;
     const PIN = "M0,0 C-1.5,-5 -9,-10 -9,-18 A9,9 0 1 1 9,-18 C9,-10 1.5,-5 0,0 Z";
-    const star = `<g class="kl-q" transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})"><g class="pinb" transform="scale(1.3)"><path d="${PIN}" fill="${QRED}" stroke="${PAPER}" stroke-width="1.5"/>` +
+    // Pins stand in a small ring that marks the spot (owner, 2026-12-15: the bare tip read as a dot)
+    const ring = (col, rx, w = 1.8) => `<ellipse class="rg" rx="${rx}" ry="${(rx * 0.4).toFixed(2)}" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-width="${w}"/>`;
+    const star = `<g class="kl-q" transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})">${ring(QRED, 8)}<g class="pinb" transform="scale(1.3)"><path d="${PIN}" fill="${QRED}" stroke="${PAPER}" stroke-width="1.5"/>` +
       `<circle cy="-18" r="3.6" fill="${PAPER}"/></g><title>your query</title></g>`;
     const uid = "kl" + Math.random().toString(36).slice(2, 8);
     // ---- admin: author pins + zoom (owner, 2026-12-15) ----
@@ -360,7 +362,7 @@
     // papers' positions (backend pipeline.author_pins). No photo source yet: an initials avatar (a.photo if given).
     // Pins = the Experts tab's ranked authors (backend pipeline.author_pins); ticking the box with no experts yet
     // runs the Experts step (opts.onFindAuthors) and draws them.
-    const ZOOM = !!opts.zoom, AUON = !!opts.authorPins, pins = (typeof opts.authorPins === "function" ? opts.authorPins() : opts.authorPins) || [];
+    const ZOOM = !!opts.zoom, HD = ZOOM && opts.hd !== false, AUON = !!opts.authorPins, pins = (typeof opts.authorPins === "function" ? opts.authorPins() : opts.authorPins) || [];
     const expertsRun = typeof opts.expertsRun === "function" ? opts.expertsRun() : !!opts.expertsRun;
     let showAu = false;
     if (AUON) { try { showAu = localStorage.getItem("eratost_kl_authors") === "1"; } catch (_) {} }
@@ -376,14 +378,14 @@
         : `<circle cy="-26" r="10.5" fill="${col}"/><text y="-22.3" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">${esc(initials(a.name))}</text>`;
       return `<g class="kl-au" data-a="${k}" data-t="${t}" transform="${t}" tabindex="0" role="button" aria-label="${esc("Author: " + a.name)}">` +
         `<line class="lk" x1="0" y1="0" x2="0" y2="0" stroke="${INK}" stroke-width="1" stroke-dasharray="2 2"/>` +
-        `<g class="off"><g class="pb"><path class="ph" d="${APIN}" fill="#fff" stroke="${col}" stroke-width="2"/>${face}</g></g>` +
+        `<g class="off">${ring(col, 9)}<g class="pb"><path class="ph" d="${APIN}" fill="#fff" stroke="${col}" stroke-width="2"/>${face}</g></g>` +
         `<title>${esc("#" + a.rank + " " + a.name + (a.institution ? " · " + a.institution : "") + " · fit " + a.fit + "%")}</title></g>`;
     }).join("");
     const auLabel = pins.length ? `Show authors' pins (${pins.length})` : expertsRun ? "Authors' pins: no expert on this map" : "Show authors' pins (finds the experts first)";
     const zcHTML = ZOOM || AUON ? `<div class="kl-zc">` +
       (AUON ? `<label title="The Experts tab's ranked authors, each placed at the mean position of their papers in this search and of their relevant lab papers (placed among their 5 nearest search papers)"><input type="checkbox" class="kl-auchk"${showAu && pins.length ? " checked" : ""}${expertsRun && !pins.length ? " disabled" : ""}> <span>${auLabel}</span></label>` : "") +
-      (ZOOM ? `<button type="button" class="kl-hd" title="Save this view as a high-resolution PNG, with the topic and gap blocks beside it (what you see: zoom, pins, highlight)">HD image ⤓</button>` +
-      `<div class="zb"><button type="button" data-z="in" title="Zoom in (or scroll on the map)">+</button><button type="button" data-z="out" title="Zoom out">−</button><button type="button" data-z="reset" title="Whole map">⟲</button></div><span class="zl" hidden></span>` : "") +
+      (HD ? `<button type="button" class="kl-hd" title="Save this view as a high-resolution PNG, with the topic and gap blocks beside it (what you see: zoom, pins, highlight)">HD image ⤓</button>` : "") +
+      (ZOOM ? `<div class="zb"><button type="button" data-z="in" title="Zoom in (or scroll on the map)">+</button><button type="button" data-z="out" title="Zoom out">−</button><button type="button" data-z="reset" title="Whole map">⟲</button></div><span class="zl" hidden></span>` : "") +
       `</div>` : "";
 
     const swatches = Array.from({ length: 7 }, (_, i) => `<i style="background:${tint(GREY, (0.05 + (i / 6) * (MAXA - 0.05)).toFixed(3))}"></i>`).join("");
@@ -477,7 +479,7 @@
       })() : "") : "";
     host.innerHTML = `<div class="kl">${toggle}<div class="kl-grid">` +   // no heading: the tab already says it
       `<div class="kl-legend"><div class="den"><b>Knowledge density</b><span class="kl-steps">${swatches}</span><div class="ends"><span>low</span><span>high</span></div></div>` +
-      `<div class="qry"><b style="display:flex;align-items:center;gap:6px"><svg width="11" height="15" viewBox="-10 -28 20 29"><path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></svg>your query</b>` +
+      `<div class="qry"><b style="display:flex;align-items:center;gap:6px"><svg width="13" height="17" viewBox="-11 -28 22 32">${ring(QRED, 8, 1.5)}<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></svg>your query</b>` +
       `<div class="q">${qText ? esc(qText) : "the pin on the map"}</div></div></div>` +
       `<div class="kl-map"><svg viewBox="-2 -2 ${V + 4} ${V + 4}" role="img" aria-label="Knowledge landscape: ${points.length} papers in ${clusters.length} topics">` +
       `<defs><clipPath id="${uid}"><rect x="0" y="0" width="${V}" height="${V}" rx="6"/></clipPath></defs>` +
@@ -807,10 +809,10 @@
       for (let i = 0; i < 7; i++) leg += `<rect x="${cx0 + i * 56}" y="${ly}" width="50" height="24" rx="4" fill="${tint(GREY, (0.05 + (i / 6) * (MAXA - 0.05)).toFixed(3))}" stroke="${RULE}" stroke-width="1"/>`;
       leg += `<text x="${cx0}" y="${ly + 52}" font-family="${FONT}" font-size="24" fill="#6b6a66">low</text><text x="${cx0 + 6 * 56 + 50}" y="${ly + 52}" text-anchor="end" font-family="${FONT}" font-size="24" fill="#6b6a66">high</text>`;
       ly += 124;
-      leg += `<g transform="translate(${cx0 + 14} ${ly + 30}) scale(1.6)"><path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></g><text x="${cx0 + 46}" y="${ly + 10}" font-family="${FONT}" font-size="24" fill="${INK}">your query</text>`;
+      leg += `<g transform="translate(${cx0 + 14} ${ly + 30}) scale(1.6)">${ring(QRED, 8, 1.5)}<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></g><text x="${cx0 + 46}" y="${ly + 10}" font-family="${FONT}" font-size="24" fill="${INK}">your query</text>`;
       ly += 66;
       if (showAu && pins.length) {
-        leg += `<g transform="translate(${cx0 + 14} ${ly + 34}) scale(1)"><path d="${APIN}" fill="#fff" stroke="${GREY}" stroke-width="2"/><circle cy="-26" r="10.5" fill="${GREY}"/></g><text x="${cx0 + 46}" y="${ly + 17}" font-family="${FONT}" font-size="24" fill="${INK}">expert (Experts ranking)</text>`;
+        leg += `<g transform="translate(${cx0 + 14} ${ly + 34}) scale(1)">${ring(GREY, 9)}<path d="${APIN}" fill="#fff" stroke="${GREY}" stroke-width="2"/><circle cy="-26" r="10.5" fill="${GREY}"/></g><text x="${cx0 + 46}" y="${ly + 17}" font-family="${FONT}" font-size="24" fill="${INK}">expert (Experts ranking)</text>`;
         ly += 66;
       }
       by = ly;

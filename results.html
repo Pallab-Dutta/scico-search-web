@@ -296,7 +296,7 @@
 <script src="js/shell.js?v=20261031b"></script>
 <script src="js/drone.js?v=20261124a"></script>
 <script src="js/disconnectivity.js?v=20261124a"></script>
-<script src="js/landscape.js?v=20261215f"></script>
+<script src="js/landscape.js?v=20261215g"></script>
 <script>
   const $ = id => document.getElementById(id);
   const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
@@ -336,7 +336,7 @@
   document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>setTab(t.dataset.tab)));
 
   // ---------- Publications ----------
-  let AUTHOR_PINS=null, EXPERTS_RUN=false;   // admin: Knowledge Landscape author pins (pipeline.author_pins)
+  let AUTHOR_PINS=null, EXPERTS_RUN=false, PINS_ON=false;   // admin: Knowledge Landscape author pins (pipeline.author_pins)
   let QDATA=[], PAPERS=[], THRESHOLD=0.65;  // fallback == MIN_PAPER_SIMILARITY; backend overrides via pub.threshold
   let LOGS_PUBLIC=false;  // /me: the search logs block is shown to every user
   // Admins only (the server sends admin_search to admins alone): the Boolean this search ran and how it was made.
@@ -818,8 +818,8 @@
         const d=await window.SciCoAPI.getSession(SID);   // the Gap Graph follows the map: drop the drawn one
         if(d.topic_map) TOPIC=d.topic_map; AUTHOR_PINS=d.author_pins||null; PROJ_CACHED=d.map_projections_cached||[]; MAP_VARIANT=d.map_variant||null; discInit=false;   // the Gap Graph reloads for this map when next opened
         return { tm: TOPIC, cached: PROJ_CACHED, variant: MAP_VARIANT }; }) : null, queryText: ($('resQuery').textContent||'').replace(/^"|"$/g,''),
-      zoom: IS_ADMIN, authorPins: IS_ADMIN ? (()=>AUTHOR_PINS||[]) : null, expertsRun: ()=>EXPERTS_RUN,
-      onFindAuthors: IS_ADMIN ? (async onMsg=>{ const { job_id }=await window.SciCoAPI.profileAuthors(SID);
+      zoom: IS_ADMIN || PINS_ON, hd: IS_ADMIN, authorPins: PINS_ON ? (()=>AUTHOR_PINS||[]) : null, expertsRun: ()=>EXPERTS_RUN,
+      onFindAuthors: PINS_ON ? (async onMsg=>{ const { job_id }=await window.SciCoAPI.profileAuthors(SID);
         let err=null; await window.SciCoAPI.streamJob(job_id,{ onEvent(t,d){ if(t==='query_stat' && onMsg) onMsg(d.message); if(t==='error') err=(d&&d.message)||'error'; } });
         if(err) throw new Error(err);
         const d=await window.SciCoAPI.getSession(SID); AUTHOR_PINS=d.author_pins||null; EXPERTS_RUN=true;
@@ -972,6 +972,8 @@
     NAMING = (me && me.naming_prompt) || '';
     USER_PROJ = (me && me.map_projection) || 'pca';
     USER_TEXT = (me && me.map_text) || 'title';
+    // Author pins on the map (+ zoom): admins set who sees them in admin.html ("admins" | "all" | "off")
+    { const m=(me && me.author_pins) || 'admins'; PINS_ON = m==='all' || (m==='admins' && IS_ADMIN); }
     LANDSCAPE = params.get('landscape')!=='0' && (LANDSCAPE_FOR==='all' || !!(me && (me.developer || me.is_admin)));
     $('tmTabLabel').textContent=tmName(); $('tmHead').style.display=LANDSCAPE?'none':'';
     try{ localStorage.setItem('eratost_kl', LANDSCAPE && LANDSCAPE_FOR!=='all' ? '1' : '0'); }catch(_){}
