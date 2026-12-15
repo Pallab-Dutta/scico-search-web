@@ -353,8 +353,8 @@
     const q = tm.query || {}, qx = clamp01(q.x != null ? q.x : 0.5) * V, qy = clamp01(q.y != null ? q.y : 0.5) * V;
     const PIN = "M0,-4 C-1.5,-7.5 -9,-10 -9,-18 A9,9 0 1 1 9,-18 C9,-10 1.5,-7.5 0,-4 Z";   // the tip stops above the ring
     // Pins stand in a small ring that marks the spot (owner, 2026-12-15: the bare tip read as a dot)
-    // (the ring is filled: a paper dot right under a pin no longer shows as a dot at its foot)
-    const ring = (col, rx, w = 1.8) => `<ellipse class="rg" rx="${rx}" ry="${(rx * 0.42).toFixed(2)}" fill="${PAPER}" fill-opacity=".92" stroke="${col}" stroke-width="${w}"/>`;
+    // (the ring is hollow: a paper dot under a pin stays visible inside it; owner: never hide a paper for a pin)
+    const ring = (col, rx, w = 1.8) => `<ellipse class="rg" rx="${rx}" ry="${(rx * 0.42).toFixed(2)}" fill="none" stroke="${col}" stroke-width="${w}"/>`;
     const star = `<g class="kl-q" transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})">${ring(QRED, 8)}<g class="pinb" transform="scale(1.3)"><path d="${PIN}" fill="${QRED}" stroke="${PAPER}" stroke-width="1.5"/>` +
       `<circle cy="-18" r="3.6" fill="${PAPER}"/></g><title>your query</title></g>`;
     const uid = "kl" + Math.random().toString(36).slice(2, 8);
