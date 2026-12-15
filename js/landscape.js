@@ -858,7 +858,13 @@
     // for, as on the page) and its sub-area, with an ID [Pn]; the gaps cite those IDs.
     async function exportMD() {
       const det = (await opts.paperDetails()) || {};
-      const one = t => String(t == null ? "" : t).replace(/\s+/g, " ").trim();
+      // Abstracts carry publisher markup: APS writes math as $\ensuremath{\Delta}{V}_{b}$, which KaTeX and most
+      // Markdown viewers reject ("Undefined control sequence"), and some sources keep JATS/HTML tags. \ensuremath{x}
+      // becomes x (valid LaTeX inside $...$), tags are dropped (owner, 2026-12-16).
+      const unmark = t => { let x = String(t == null ? "" : t), prev;
+        do { prev = x; x = x.replace(/\\ensuremath\s*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g, "$1"); } while (x !== prev);
+        return x.replace(/\\ensuremath\b\s*/g, "").replace(/<\/?[a-z][\w:.-]*(\s[^<>]*)?\/?>/gi, ""); };
+      const one = t => unmark(t).replace(/\s+/g, " ").trim();
       const ids = new Map();
       const rid = i => { if (!ids.has(i)) ids.set(i, "P" + (ids.size + 1)); return ids.get(i); };
       const info = i => { const p = points[i], d = det[String(p.pid)] || {}, L = (opts.lookup && opts.lookup(p)) || {};
