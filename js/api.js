@@ -58,6 +58,7 @@
       });
     },
     getSession(id) { return req("GET", "/sessions/" + encodeURIComponent(id)); },
+    mapPapers(id) { return req("GET", "/sessions/" + encodeURIComponent(id) + "/map-papers"); },   // landscape .md export
     listSessions() { return req("GET", "/sessions"); },
     deleteSession(id) { return req("DELETE", "/sessions/" + encodeURIComponent(id)); },
     profileAuthors(id) { return req("POST", "/sessions/" + encodeURIComponent(id) + "/authors"); },

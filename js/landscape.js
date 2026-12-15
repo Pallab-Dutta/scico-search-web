@@ -387,8 +387,10 @@
         `<title>${esc("#" + a.rank + " " + a.name + (a.institution ? " · " + a.institution : "") + " · fit " + a.fit + "%")}</title></g>`;
     }).join("");
     const auLabel = pins.length ? `Show authors' pins (${pins.length})` : expertsRun ? "Authors' pins: no expert on this map" : "Show authors' pins (finds the experts first)";
-    const zcHTML = ZOOM || AUON ? `<div class="kl-zc">` +
+    const MDX = typeof opts.paperDetails === "function";   // literature .md export (needs the papers' details)
+    const zcHTML = ZOOM || AUON || MDX ? `<div class="kl-zc">` +
       (AUON ? `<label title="The Experts tab's ranked authors, each placed at the mean position of their papers in this search and of their relevant lab papers (placed among their 5 nearest search papers)"><input type="checkbox" class="kl-auchk"${showAu && pins.length ? " checked" : ""}${expertsRun && !pins.length ? " disabled" : ""}> <span>${auLabel}</span></label>` : "") +
+      (MDX ? `<button type="button" class="kl-hd kl-md" title="Download the map as a Markdown literature survey: topics > sub-areas > papers (authors, venue, link, citations, relevance, results, abstract), then the research gaps. Made to hand to another AI session.">Literature .md ⤓</button>` : "") +
       (HD ? `<button type="button" class="kl-hd" title="Save this view as a high-resolution PNG, with the topic and gap blocks beside it (what you see: zoom, pins, highlight)">HD image ⤓</button>` : "") +
       (ZOOM ? `<div class="zb"><button type="button" data-z="in" title="Zoom in (or scroll on the map)">+</button><button type="button" data-z="out" title="Zoom out">−</button><button type="button" data-z="reset" title="Whole map">⟲</button></div><span class="zl" hidden></span>` : "") +
       `</div>` : "";
@@ -851,7 +853,96 @@
         return { width: cv.width, height: cv.height };
       } finally { URL.revokeObjectURL(url); }
     }
-    const hdBtn = root.querySelector(".kl-zc .kl-hd");
+    // ---- literature .md export (owner, 2026-12-16): the map's hierarchy as a survey another AI session can read.
+    // Each paper is written once, under its topic (inside the contour, or just outside it: the topic it counts
+    // for, as on the page) and its sub-area, with an ID [Pn]; the gaps cite those IDs.
+    async function exportMD() {
+      const det = (await opts.paperDetails()) || {};
+      const one = t => String(t == null ? "" : t).replace(/\s+/g, " ").trim();
+      const ids = new Map();
+      const rid = i => { if (!ids.has(i)) ids.set(i, "P" + (ids.size + 1)); return ids.get(i); };
+      const info = i => { const p = points[i], d = det[String(p.pid)] || {}, L = (opts.lookup && opts.lookup(p)) || {};
+        return { title: one(d.title || L.title || p.title), year: one(d.year || L.year), authors: one(d.authors || L.authors),
+          pis: (d.pis || []).map(one).filter(Boolean), venue: one(d.venue || L.publisher), link: one(d.link || L.link),
+          cites: d.citations != null ? d.citations : L.citation_count, rel: d.relevance != null ? d.relevance : L.ai_score,
+          abstract: one(d.abstract), results: one(d.results) }; };
+      const paper = (i, lvl, note) => {
+        const x = info(i), L = [`${"#".repeat(lvl)} [${rid(i)}] ${x.title || "Untitled"}${x.year ? ` (${x.year})` : ""}`, ""];
+        if (x.authors) L.push(`- **Authors:** ${x.authors}`);
+        if (x.pis.length) L.push(`- **Principal investigator${x.pis.length > 1 ? "s" : ""}:** ${x.pis.join("; ")}`);
+        if (x.venue) L.push(`- **Venue:** ${x.venue}`);
+        if (x.link) L.push(`- **Link:** ${x.link}`);
+        const nums = [x.cites != null && x.cites !== "" ? `**Citations:** ${x.cites}` : "", x.rel != null && x.rel !== "" ? `**Relevance to the question:** ${(+x.rel).toFixed(2)}` : ""].filter(Boolean);
+        if (nums.length) L.push(`- ${nums.join(" · ")}`);
+        if (note) L.push(`- **Position:** ${note}`);
+        L.push("");
+        if (x.results) L.push(`**Results:** ${x.results}`, "");
+        if (x.abstract) L.push(`**Abstract:** ${x.abstract}`, "");
+        if (!x.results && !x.abstract) L.push("_No abstract available._", "");
+        return L.join("\n");
+      };
+      const TXT = { title: "titles", title_abstract: "titles + abstracts", abstract: "abstracts", title_results: "titles + the abstracts' result sentences" };
+      const mt = tm.map_text || (opts.mapVariant || {}).map_text;
+      const day = new Date().toLocaleDateString("en-CA");   // YYYY-MM-DD, local
+      const topicList = clusters.map(c => {
+        const idx = topicIdx(c.id), subs = subDefs(c).map((sa, si) => ({ sa, si, idx: [] })), rest = [];
+        idx.forEach(i => { const j = points[i].cluster === c.id ? subOf(i) : null; (j != null && subs[j] ? subs[j].idx : rest).push(i); });
+        return { c, idx, subs: subs.filter(s => s.idx.length), rest };
+      }).filter(t => t.idx.length);
+      const loose = byScore(points.map((_, i) => i).filter(i => affil[i] == null));
+      const out = [`# Literature survey: ${qText || "Knowledge Landscape"}`, "",
+        `> Exported from the Eratost Knowledge Landscape (https://search.scicoagent.com) on ${day}. ` +
+        `${points.length} papers on the map, ${topicList.length} topic${topicList.length === 1 ? "" : "s"}, ${gaps.length} research gap${gaps.length === 1 ? "" : "s"}.` +
+        (mt ? ` The map places papers by their ${TXT[mt] || mt}.` : ""), "",
+        "## How to read this file", "",
+        "- **Topics** are dense regions of the map: papers that sit close are about similar things. **Sub-areas** are the smaller groups inside a topic; their maturity (most-studied / emerging / least-studied) is how dense that part of the map is.",
+        "- Every paper appears once, under its topic and sub-area, with an ID like [P1]. Papers marked *just outside the contour* lie outside the topic's outline but count for it.",
+        "- **Relevance to the question** is a 0-1 score of how directly the paper addresses the question above. **Results** are the sentences of the abstract that state the paper's findings.",
+        "- **Research gaps** are low-density valleys between topics: little published work there. Each gap lists its nearest papers by ID.", "",
+        "## Contents", ""];
+      topicList.forEach((t, k) => {
+        out.push(`${k + 1}. ${themeOf(t.c.id)} (${t.idx.length} paper${t.idx.length === 1 ? "" : "s"})`);
+        t.subs.forEach(s => out.push(`   - ${s.sa.label}${s.sa.maturity ? ` (${s.sa.maturity})` : ""}: ${s.idx.length} paper${s.idx.length === 1 ? "" : "s"}`));
+      });
+      if (gaps.length) out.push(`${topicList.length + 1}. Research gaps (${gaps.length})`);
+      if (loose.length) out.push(`${topicList.length + (gaps.length ? 2 : 1)}. Papers not in a named topic (${loose.length})`);
+      out.push("");
+      const note = i => (inC[i] == null && affil[i] != null ? "just outside the topic's contour" : "");
+      topicList.forEach((t, k) => {
+        const inside = t.idx.filter(i => inC[i] != null).length;
+        out.push(`## Topic ${k + 1}: ${themeOf(t.c.id)}`, "", `${inside} paper${inside === 1 ? "" : "s"} inside its contour, ${t.idx.length - inside} just outside.` +
+          (t.subs.length ? ` Sub-areas: ${t.subs.map(s => s.sa.label).join("; ")}.` : ""), "");
+        t.subs.forEach((s, m) => {
+          out.push(`### ${k + 1}.${m + 1} ${s.sa.label}${s.sa.maturity ? ` (${s.sa.maturity})` : ""}`, "");
+          s.idx.forEach(i => out.push(paper(i, 4, note(i))));
+        });
+        if (t.rest.length) {
+          if (t.subs.length) out.push(`### ${k + 1}.${t.subs.length + 1} Other papers in this topic`, "");
+          t.rest.forEach(i => out.push(paper(i, t.subs.length ? 4 : 3, note(i))));
+        }
+      });
+      if (loose.length) { out.push("## Papers not in a named topic", ""); loose.forEach(i => out.push(paper(i, 3, ""))); }
+      if (gaps.length) {
+        out.push("## Research gaps", "");
+        gaps.forEach((g, gi) => {
+          const bt = (g.between || []).filter(x => known.has(x)), near = gapIdx(gi);
+          out.push(`### Gap ${gi + 1}: ${one(g.label || "Research gap")}`, "",
+            bt.length === 2 ? `A low-density valley between **${themeOf(bt[0])}** and **${themeOf(bt[1])}**.` : "A low-density valley between studied topics.", "");
+          if (near.length) { out.push("Nearest papers:", ""); near.forEach(i => out.push(`- [${rid(i)}] ${info(i).title}${info(i).year ? ` (${info(i).year})` : ""}`)); out.push(""); }
+        });
+      }
+      const blob = new Blob([out.join("\n")], { type: "text/markdown;charset=utf-8" });
+      const a = document.createElement("a"), slug = (qText || "landscape").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+      a.href = URL.createObjectURL(blob); a.download = `eratost-literature-${slug || "map"}.md`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    const mdBtn = root.querySelector(".kl-zc .kl-md");
+    if (mdBtn) mdBtn.addEventListener("click", async e => {
+      e.stopPropagation(); mdBtn.disabled = true; const t = mdBtn.textContent; mdBtn.textContent = "Writing…";
+      try { await exportMD(); } catch (err) { alert("Could not write the file: " + (err.message || err)); }
+      mdBtn.disabled = false; mdBtn.textContent = t;
+    });
+    const hdBtn = root.querySelector(".kl-zc .kl-hd:not(.kl-md)");
     if (hdBtn) hdBtn.addEventListener("click", async e => {
       e.stopPropagation(); hdBtn.disabled = true; const t = hdBtn.textContent; hdBtn.textContent = "Rendering…";
       try { await exportPNG(2); } catch (err) { alert("Could not save the image: " + (err.message || err)); }
