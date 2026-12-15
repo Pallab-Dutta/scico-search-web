@@ -767,7 +767,19 @@
       const vb = clone.getAttribute("viewBox").split(/\s+/).map(Number);
       const img = clone.querySelector('image[preserveAspectRatio="none"]');
       if (img && grid) { img.setAttribute("href", fieldURL(f, Math.round(MAP * scale), vb[0], vb[1], vb[2])); img.setAttribute("x", vb[0]); img.setAttribute("y", vb[1]); img.setAttribute("width", vb[2]); img.setAttribute("height", vb[2]); }
-      if (ZOOM) clone.querySelectorAll("path,line,rect,polyline,polygon").forEach(el => { if (!el.closest(".kl-gap,.kl-q,.kl-au")) el.setAttribute("vector-effect", "non-scaling-stroke"); });
+      // Lines with a fixed on-screen width (contours, grid) keep the same width relative to the map as on the page.
+      if (ZOOM) {
+        const k = MAP / (svg.getBoundingClientRect().width || MAP), live = svg.querySelectorAll("path,line,rect,polyline,polygon");
+        clone.querySelectorAll("path,line,rect,polyline,polygon").forEach((el, n) => {
+          if (el.closest(".kl-gap,.kl-q,.kl-au") || !live[n]) return;
+          const cs = getComputedStyle(live[n]);
+          if (cs.vectorEffect !== "non-scaling-stroke") return;
+          el.setAttribute("vector-effect", "non-scaling-stroke");
+          el.setAttribute("stroke-width", ((parseFloat(cs.strokeWidth) || 1) * k).toFixed(2));
+          if (cs.strokeDasharray && cs.strokeDasharray !== "none")
+            el.setAttribute("stroke-dasharray", cs.strokeDasharray.split(/[\s,]+/).map(v => ((parseFloat(v) || 0) * k).toFixed(1)).join(" "));
+        });
+      }
       clone.querySelectorAll("title").forEach(t => t.remove());
       clone.setAttribute("x", PAD); clone.setAttribute("y", mapY); clone.setAttribute("width", MAP); clone.setAttribute("height", MAP);
       const mapSVG = new XMLSerializer().serializeToString(clone);
