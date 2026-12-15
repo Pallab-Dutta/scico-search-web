@@ -351,9 +351,10 @@
         `<title>${esc(lab)}</title></g>`;
     }).join("");
     const q = tm.query || {}, qx = clamp01(q.x != null ? q.x : 0.5) * V, qy = clamp01(q.y != null ? q.y : 0.5) * V;
-    const PIN = "M0,0 C-1.5,-5 -9,-10 -9,-18 A9,9 0 1 1 9,-18 C9,-10 1.5,-5 0,0 Z";
+    const PIN = "M0,-4 C-1.5,-7.5 -9,-10 -9,-18 A9,9 0 1 1 9,-18 C9,-10 1.5,-7.5 0,-4 Z";   // the tip stops above the ring
     // Pins stand in a small ring that marks the spot (owner, 2026-12-15: the bare tip read as a dot)
-    const ring = (col, rx, w = 1.8) => `<ellipse class="rg" rx="${rx}" ry="${(rx * 0.4).toFixed(2)}" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-width="${w}"/>`;
+    // (the ring is filled: a paper dot right under a pin no longer shows as a dot at its foot)
+    const ring = (col, rx, w = 1.8) => `<ellipse class="rg" rx="${rx}" ry="${(rx * 0.42).toFixed(2)}" fill="${PAPER}" fill-opacity=".92" stroke="${col}" stroke-width="${w}"/>`;
     const star = `<g class="kl-q" transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})">${ring(QRED, 8)}<g class="pinb" transform="scale(1.3)"><path d="${PIN}" fill="${QRED}" stroke="${PAPER}" stroke-width="1.5"/>` +
       `<circle cy="-18" r="3.6" fill="${PAPER}"/></g><title>your query</title></g>`;
     const uid = "kl" + Math.random().toString(36).slice(2, 8);
@@ -370,7 +371,7 @@
     const initials = n => String(n || "?").split(/[\s.-]+/).filter(Boolean).map(w => w[0]).filter(ch => /\p{L}/u.test(ch)).slice(0, 1)
       .concat(String(n || "").split(/\s+/).filter(Boolean).slice(-1).map(w => w[0] || "")).join("").toUpperCase().slice(0, 2) || "?";
     const hashCol = str => { let h = 0; for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return AUC[h % AUC.length]; };
-    const APIN = "M0,0 C-2,-7 -13,-14 -13,-26 A13,13 0 1 1 13,-26 C13,-14 2,-7 0,0 Z";
+    const APIN = "M0,-5 C-2,-10 -13,-14 -13,-26 A13,13 0 1 1 13,-26 C13,-14 2,-10 0,-5 Z";
     const auHTML = pins.map((a, k) => {
       const x = (clamp01(a.x) * V).toFixed(1), y = (clamp01(a.y) * V).toFixed(1), t = `translate(${x} ${y})`, col = hashCol(a.id || a.name);
       const face = a.photo
@@ -745,6 +746,12 @@
       window.addEventListener("pointerup", host.__klPanEnd);
     }
     // ---- HD image (admin): the map as seen + the topic / gap blocks + query + legend, one PNG ----
+    const ERA_MARK = `<circle cx="306" cy="396" r="181.6" fill="#fff" stroke="#D1D1D1" stroke-width="20"/>` +
+      `<path d="M152.0 299.8A181.6 181.6 0 0 0 209.8 550.0 M209.8 550.0A181.6 181.6 0 0 0 460.0 492.2" fill="none" stroke="#6E7A82" stroke-width="20"/>` +
+      `<path d="M482.9 355.1A181.6 181.6 0 0 1 460.0 492.2" fill="none" stroke="#6E7A82" stroke-width="20"/>` +
+      `<g transform="rotate(-58.0 306 396)"><line x1="306" y1="396" x2="567.4" y2="396" stroke="#1E2A31" stroke-width="10" stroke-linecap="round"/><polygon fill="#1E2A31" points="561.6,415.9 596.2,396 561.6,376.1"/></g>` +
+      `<g transform="rotate(32.0 306 396)"><line x1="306" y1="396" x2="490.9" y2="211.1" stroke="#BA5757" stroke-width="10" stroke-linecap="round"/><polygon fill="#BA5757" points="500.8,229.4 511.2,190.8 472.6,201.2"/></g>` +
+      `<circle cx="306" cy="396" r="43.7" fill="#BA5757"/>`;   // = web/favicon.svg
     async function exportPNG(scale = 2) {
       const MAP = 1200, PAD = 48, COLW = 560, GAP = 44, W = PAD * 2 + MAP + GAP + COLW;
       const FONT = "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
@@ -791,6 +798,12 @@
       const blocks = items.map(it => ({ it, lines: wrap(it.kind === "g" ? "Gap: " + it.name : it.name, 24, TW, 500) }));
       const hOf = b => b.lines.length * 30 + 30, total = blocks.reduce((s, b) => s + hOf(b) + 14, -14);
       let by = mapY + Math.max(0, (MAP - total) / 2), rows = "";
+      // the Eratost mark (web/favicon.svg) in the empty space above the blocks, when there is room
+      const room = by - mapY;
+      if (room > 160) {
+        const L = Math.min(300, room - 60), lx = cx0 + (COLW - L) / 2, lyy = mapY + (room - L) / 2;
+        rows += `<svg x="${lx}" y="${lyy}" width="${L}" height="${L}" viewBox="6 96 600 600">${ERA_MARK}</svg>`;
+      }
       const ak = active();
       blocks.forEach(b => {
         const h = hOf(b), on = ak === b.it.key, col = b.it.col;
