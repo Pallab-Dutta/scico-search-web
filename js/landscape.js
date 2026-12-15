@@ -50,6 +50,12 @@
 .kl-zc .zb button{width:28px;height:26px;border:0;background:#fff;font:600 15px/1 system-ui;color:${INK};cursor:pointer}
 .kl-zc .zb button+button{border-top:1px solid ${RULE}}
 .kl-zc .zb button:hover{background:#f1f3f5}.kl-zc .zb button:disabled{color:#bbb;cursor:default;background:#fff}
+.kl-legend .act{flex:0 1 auto;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:5px;border-left:1.5px solid ${RULE};padding:6px 10px}
+.kl-legend.wrapped .act{flex:1 1 100%;flex-direction:row;flex-wrap:wrap;border-left:0;border-top:1.5px solid ${RULE}}
+.kl-legend.wrapped .qry{border-radius:0}
+.kl-legend .act label{display:flex;align-items:center;gap:5px;font:500 12px system-ui;color:${INK};cursor:pointer;white-space:nowrap}
+.kl-legend .act .kl-hd{font:600 12px system-ui;color:${INK};background:#fff;border:1.5px solid ${RULE};border-radius:6px;padding:3px 8px;cursor:pointer;white-space:nowrap;text-align:left}
+.kl-legend .act .kl-hd:hover{border-color:${INK}}.kl-legend .act .kl-hd:disabled{color:#999;cursor:progress}
 .kl-zc label{display:flex;align-items:center;gap:5px;font:500 12px system-ui;color:${INK};background:rgba(255,255,255,.92);border:1.5px solid ${RULE};border-radius:6px;padding:3px 7px;cursor:pointer;white-space:nowrap}
 .kl-zc .kl-hd{font:600 12px system-ui;color:${INK};background:#fff;border:1.5px solid ${RULE};border-radius:6px;padding:4px 8px;cursor:pointer}
 .kl-zc .kl-hd:hover{border-color:${INK}}.kl-zc .kl-hd:disabled{color:#999;cursor:progress}
@@ -110,10 +116,10 @@
 .kl-grp .nm{flex:1}
 .kl-grp .n{font-size:.75rem;color:${GREY};white-space:nowrap}
 .kl-grp[disabled]{cursor:default;opacity:.55}
-.kl-legend{grid-area:legend;display:flex;align-items:stretch;border:1.5px solid ${RULE};border-radius:8px;background:#fff;font-size:.8rem;color:${GREY};width:calc(100% - 14px)}   /* as wide as the map */
+.kl-legend{grid-area:legend;display:flex;flex-wrap:wrap;align-items:stretch;border:1.5px solid ${RULE};border-radius:8px;background:#fff;font-size:.8rem;color:${GREY};width:calc(100% - 14px)}   /* as wide as the map */
 .kl-legend>div{padding:8px 12px}
-.kl-legend .den{flex:1.3;border-right:1.5px solid ${RULE}}
-.kl-legend .qry{flex:1;min-width:0;cursor:default;border-radius:0 7px 7px 0;transition:background .15s}
+.kl-legend .den{flex:1.3 1 150px;border-right:1.5px solid ${RULE}}
+.kl-legend .qry{flex:1 1 120px;min-width:0;cursor:default;border-radius:0 7px 7px 0;transition:background .15s}
 .kl-legend .qry.on{background:#f1ece1;box-shadow:inset 0 0 0 1.5px ${INK}}
 .kl-legend b{display:block;font-weight:600;color:${INK};font-size:.82rem;margin-bottom:5px}
 .kl-steps{display:flex;align-items:center;gap:4px}
@@ -367,7 +373,7 @@
     // papers' positions (backend pipeline.author_pins). No photo source yet: an initials avatar (a.photo if given).
     // Pins = the Experts tab's ranked authors (backend pipeline.author_pins); ticking the box with no experts yet
     // runs the Experts step (opts.onFindAuthors) and draws them.
-    const ZOOM = !!opts.zoom, HD = ZOOM && opts.hd !== false, AUON = !!opts.authorPins, pins = (typeof opts.authorPins === "function" ? opts.authorPins() : opts.authorPins) || [];
+    const ZOOM = !!opts.zoom, HD = opts.hd === undefined ? ZOOM : !!opts.hd, AUON = !!opts.authorPins, pins = (typeof opts.authorPins === "function" ? opts.authorPins() : opts.authorPins) || [];
     const expertsRun = typeof opts.expertsRun === "function" ? opts.expertsRun() : !!opts.expertsRun;
     let showAu = false;
     if (AUON) { try { showAu = localStorage.getItem("eratost_kl_authors") === "1"; } catch (_) {} }
@@ -388,10 +394,14 @@
     }).join("");
     const auLabel = pins.length ? `Show authors' pins (${pins.length})` : expertsRun ? "Authors' pins: no expert on this map" : "Show authors' pins (finds the experts first)";
     const MDX = typeof opts.paperDetails === "function";   // literature .md export (needs the papers' details)
-    const zcHTML = ZOOM || AUON || MDX ? `<div class="kl-zc">` +
+    // Tools (owner, 2026-12-16): the tick box and downloads sit in the legend row, right of "your query"; the zoom
+    // buttons stay on the map.
+    const actHTML = AUON || MDX || HD ? `<div class="act">` +
       (AUON ? `<label title="The Experts tab's ranked authors, each placed at the mean position of their papers in this search and of their relevant lab papers (placed among their 5 nearest search papers)"><input type="checkbox" class="kl-auchk"${showAu && pins.length ? " checked" : ""}${expertsRun && !pins.length ? " disabled" : ""}> <span>${auLabel}</span></label>` : "") +
       (MDX ? `<button type="button" class="kl-hd kl-md" title="Download the map as a Markdown literature survey: topics > sub-areas > papers (authors, venue, link, citations, relevance, results, abstract), then the research gaps. Made to hand to another AI session.">Literature .md ⤓</button>` : "") +
       (HD ? `<button type="button" class="kl-hd" title="Save this view as a high-resolution PNG, with the topic and gap blocks beside it (what you see: zoom, pins, highlight)">HD image ⤓</button>` : "") +
+      `</div>` : "";
+    const zcHTML = ZOOM ? `<div class="kl-zc">` +
       (ZOOM ? `<div class="zb"><button type="button" data-z="in" title="Zoom in (or scroll on the map)">+</button><button type="button" data-z="out" title="Zoom out">−</button><button type="button" data-z="reset" title="Whole map">⟲</button></div><span class="zl" hidden></span>` : "") +
       `</div>` : "";
 
@@ -487,7 +497,7 @@
     host.innerHTML = `<div class="kl">${toggle}<div class="kl-grid">` +   // no heading: the tab already says it
       `<div class="kl-legend"><div class="den"><b>Knowledge density</b><span class="kl-steps">${swatches}</span><div class="ends"><span>low</span><span>high</span></div></div>` +
       `<div class="qry"><b style="display:flex;align-items:center;gap:6px"><svg width="13" height="17" viewBox="-11 -28 22 32">${ring(QRED, 8, 1.5)}<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></svg>your query</b>` +
-      `<div class="q">${qText ? esc(qText) : "the pin on the map"}</div></div></div>` +
+      `<div class="q">${qText ? esc(qText) : "the pin on the map"}</div></div>${actHTML}</div>` +
       `<div class="kl-map"><svg viewBox="-2 -2 ${V + 4} ${V + 4}" role="img" aria-label="Knowledge landscape: ${points.length} papers in ${clusters.length} topics">` +
       `<defs><clipPath id="${uid}"><rect x="0" y="0" width="${V}" height="${V}" rx="6"/></clipPath></defs>` +
       `<g clip-path="url(#${uid})"><rect class="kl-bg" width="${V}" height="${V}" fill="${PAPER}"/>` +
@@ -942,13 +952,18 @@
       a.href = URL.createObjectURL(blob); a.download = `eratost-literature-${slug || "map"}.md`;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }
-    const mdBtn = root.querySelector(".kl-zc .kl-md");
+    const actEl = legEl && legEl.querySelector(".act");
+    if (actEl) {
+      const fit = () => { legEl.classList.remove("wrapped"); if (actEl.offsetTop > legEl.firstElementChild.offsetTop + 4) legEl.classList.add("wrapped"); };
+      fit(); if (window.ResizeObserver) new ResizeObserver(fit).observe(legEl);
+    }
+    const mdBtn = root.querySelector(".kl-legend .kl-md");
     if (mdBtn) mdBtn.addEventListener("click", async e => {
       e.stopPropagation(); mdBtn.disabled = true; const t = mdBtn.textContent; mdBtn.textContent = "Writing…";
       try { await exportMD(); } catch (err) { alert("Could not write the file: " + (err.message || err)); }
       mdBtn.disabled = false; mdBtn.textContent = t;
     });
-    const hdBtn = root.querySelector(".kl-zc .kl-hd:not(.kl-md)");
+    const hdBtn = root.querySelector(".kl-legend .kl-hd:not(.kl-md)");
     if (hdBtn) hdBtn.addEventListener("click", async e => {
       e.stopPropagation(); hdBtn.disabled = true; const t = hdBtn.textContent; hdBtn.textContent = "Rendering…";
       try { await exportPNG(2); } catch (err) { alert("Could not save the image: " + (err.message || err)); }
