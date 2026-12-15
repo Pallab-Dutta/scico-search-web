@@ -41,6 +41,20 @@
   grid-template-areas:"legend . . ." "map list conn panel" "paper paper . .";column-gap:0;row-gap:12px;align-items:start}
 .kl-map{grid-area:map;position:relative;aspect-ratio:1/1;background:${PAPER};border-radius:8px;width:calc(100% - 14px)}
 .kl-map svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+/* Admin: zoom + author pins (2026-12-15). Strokes keep their screen width when zoomed; markers keep their size. */
+.kl-map.zoomable svg *{vector-effect:non-scaling-stroke}
+.kl-map.zoomable svg.pan{cursor:grabbing!important}
+.kl-zc{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;z-index:2}
+.kl-zc .zb{display:flex;flex-direction:column;border:1.5px solid ${RULE};border-radius:6px;background:#fff;overflow:hidden}
+.kl-zc .zb button{width:28px;height:26px;border:0;background:#fff;font:600 15px/1 system-ui;color:${INK};cursor:pointer}
+.kl-zc .zb button+button{border-top:1px solid ${RULE}}
+.kl-zc .zb button:hover{background:#f1f3f5}.kl-zc .zb button:disabled{color:#bbb;cursor:default;background:#fff}
+.kl-zc label{display:flex;align-items:center;gap:5px;font:500 12px system-ui;color:${INK};background:rgba(255,255,255,.92);border:1.5px solid ${RULE};border-radius:6px;padding:3px 7px;cursor:pointer;white-space:nowrap}
+.kl-zc .zl{font:500 11px system-ui;color:#666;background:rgba(255,255,255,.85);border-radius:4px;padding:1px 5px}
+.kl-au{cursor:pointer;outline:none}.kl-au:focus-visible .ph{stroke:${INK};stroke-width:3}
+.kl-au .pb{transition:transform .12s}.kl-au:hover .pb,.kl-au.on .pb{transform:scale(1.18)}
+.kl-au.on .ph{stroke:${INK};stroke-width:2.5}
+.kl-paper .au-l{margin:4px 0 0;padding-left:16px;font-size:12.5px}.kl-paper .au-l li{margin:2px 0}
 .kl-pt{cursor:pointer;transition:opacity .15s}
 .kl-reg path{transition:fill-opacity .2s}
 .kl-outer{transition:stroke-width .2s,stroke-opacity .2s}
@@ -336,6 +350,35 @@
     const star = `<g class="kl-q" transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})"><g class="pinb"><path d="${PIN}" fill="${INK}" stroke="${PAPER}" stroke-width="1.5"/>` +
       `<circle cy="-18" r="3.6" fill="${PAPER}"/></g><title>your query</title></g>`;
     const uid = "kl" + Math.random().toString(36).slice(2, 8);
+    // ---- admin: author pins + zoom (owner, 2026-12-15) ----
+    // Each pin = a principal investigator of the map's relevant papers, at the relevance-weighted mean of their
+    // papers' positions (backend pipeline.author_pins). No photo source yet: an initials avatar (a.photo if given).
+    // Pins = the Experts tab's ranked authors (backend pipeline.author_pins); ticking the box with no experts yet
+    // runs the Experts step (opts.onFindAuthors) and draws them.
+    const ZOOM = !!opts.zoom, AUON = !!opts.authorPins, pins = (typeof opts.authorPins === "function" ? opts.authorPins() : opts.authorPins) || [];
+    const expertsRun = typeof opts.expertsRun === "function" ? opts.expertsRun() : !!opts.expertsRun;
+    let showAu = false;
+    if (AUON) { try { showAu = localStorage.getItem("eratost_kl_authors") === "1"; } catch (_) {} }
+    const AUC = ["#3b5b92", "#8a4f7d", "#2f7d6d", "#a0612b", "#5d6b2f", "#7a3b3b", "#4b4f9e", "#2e6f8e"];
+    const initials = n => String(n || "?").split(/[\s.-]+/).filter(Boolean).map(w => w[0]).filter(ch => /\p{L}/u.test(ch)).slice(0, 1)
+      .concat(String(n || "").split(/\s+/).filter(Boolean).slice(-1).map(w => w[0] || "")).join("").toUpperCase().slice(0, 2) || "?";
+    const hashCol = str => { let h = 0; for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return AUC[h % AUC.length]; };
+    const APIN = "M0,0 C-2,-7 -13,-14 -13,-26 A13,13 0 1 1 13,-26 C13,-14 2,-7 0,0 Z";
+    const auHTML = pins.map((a, k) => {
+      const x = (clamp01(a.x) * V).toFixed(1), y = (clamp01(a.y) * V).toFixed(1), t = `translate(${x} ${y})`, col = hashCol(a.id || a.name);
+      const face = a.photo
+        ? `<clipPath id="${uid}a${k}"><circle cy="-26" r="10.5"/></clipPath><image href="${esc(a.photo)}" x="-10.5" y="-36.5" width="21" height="21" clip-path="url(#${uid}a${k})" preserveAspectRatio="xMidYMid slice"/>`
+        : `<circle cy="-26" r="10.5" fill="${col}"/><text y="-22.3" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">${esc(initials(a.name))}</text>`;
+      return `<g class="kl-au" data-a="${k}" data-t="${t}" transform="${t}" tabindex="0" role="button" aria-label="${esc("Author: " + a.name)}">` +
+        `<line class="lk" x1="0" y1="0" x2="0" y2="0" stroke="${INK}" stroke-width="1" stroke-dasharray="2 2"/>` +
+        `<g class="off"><g class="pb"><path class="ph" d="${APIN}" fill="#fff" stroke="${col}" stroke-width="2"/>${face}</g></g>` +
+        `<title>${esc("#" + a.rank + " " + a.name + (a.institution ? " · " + a.institution : "") + " · fit " + a.fit + "%")}</title></g>`;
+    }).join("");
+    const auLabel = pins.length ? `Show authors' pins (${pins.length})` : expertsRun ? "Authors' pins: no expert on this map" : "Show authors' pins (finds the experts first)";
+    const zcHTML = ZOOM || AUON ? `<div class="kl-zc">` +
+      (AUON ? `<label title="The Experts tab's ranked authors, each placed at the mean position of their papers in this search and of their relevant lab papers (placed among their 5 nearest search papers)"><input type="checkbox" class="kl-auchk"${showAu && pins.length ? " checked" : ""}${expertsRun && !pins.length ? " disabled" : ""}> <span>${auLabel}</span></label>` : "") +
+      (ZOOM ? `<div class="zb"><button type="button" data-z="in" title="Zoom in (or scroll on the map)">+</button><button type="button" data-z="out" title="Zoom out">−</button><button type="button" data-z="reset" title="Whole map">⟲</button></div><span class="zl" hidden></span>` : "") +
+      `</div>` : "";
 
     const swatches = Array.from({ length: 7 }, (_, i) => `<i style="background:${tint(GREY, (0.05 + (i / 6) * (MAXA - 0.05)).toFixed(3))}"></i>`).join("");
     const themeOf = cid => { const c = clusters.find(x => x.id === cid); return c ? (c.theme || ("Topic " + (c.id + 1))) : "a topic"; };
@@ -435,8 +478,8 @@
       `<g clip-path="url(#${uid})"><rect class="kl-bg" width="${V}" height="${V}" fill="${PAPER}"/>` +
       (grid ? `<image href="${fieldURL(f)}" x="0" y="0" width="${V}" height="${V}" preserveAspectRatio="none" pointer-events="none"/>` : "") +
       `<g stroke="${RULE}" stroke-width="1" pointer-events="none">${gridLines}</g>` +
-      `<g pointer-events="none">${regions}${lines}${outers}</g>${dots}<g class="kl-top" pointer-events="none"></g>${gapMarks}${star}</g>` +
-      `<rect width="${V}" height="${V}" rx="6" fill="none" stroke="${RULE}" stroke-width="1.5" pointer-events="none"/></svg></div>` +
+      `<g pointer-events="none">${regions}${lines}${outers}</g>${dots}<g class="kl-top" pointer-events="none"></g>${gapMarks}${star}<g class="kl-aus"${showAu ? "" : ' style="display:none"'}>${auHTML}</g></g>` +
+      `<rect width="${V}" height="${V}" rx="6" fill="none" stroke="${RULE}" stroke-width="1.5" pointer-events="none"/></svg>${zcHTML}</div>` +
       `<div class="kl-list">${rowsHTML}` + (gaps.length ? "" : `<div class="kl-none">No prominent gap between topics: coverage is fairly uniform.</div>`) + `</div>` +
       `<div class="kl-conn"><svg preserveAspectRatio="none"><path/></svg></div>` +
       `<div class="kl-side"><div class="kl-panel"></div></div>` +
@@ -445,16 +488,27 @@
 
     // ---- interactions ----
     const root = host.querySelector(".kl"), svg = root.querySelector(".kl-map svg"), paperBox = root.querySelector(".kl-paper");
+    const mapEl0 = root.querySelector(".kl-map");
     const panel = root.querySelector(".kl-panel"), conn = root.querySelector(".kl-conn"), connPath = conn.querySelector("path");
     const plist = root.querySelector(".kl-plist"), qBox = root.querySelector(".kl-legend .qry"), qPin = svg.querySelector(".kl-q");
     const mobile = () => window.matchMedia && window.matchMedia("(max-width:760px)").matches;
     // hk / pk: hovered / pinned row ("t:<id>" or "g:<i>"); hg / pg: hovered / pinned paper group (a topic,
     // a sub-area "b:<topic>:<band>", or a gap's nearby work); hp / pp: hovered / pinned paper.
-    const st = { hk: null, pk: null, hg: null, pg: null, hp: null, pp: null };
+    const st = { hk: null, pk: null, hg: null, pg: null, hp: null, pp: null, ha: null, pa: null };   // ha / pa: hovered / pinned author
     const $$ = sel => Array.from(root.querySelectorAll(sel));
     const active = () => (st.hk != null ? st.hk : st.pk);
     const parse = k => (k == null ? [null, null] : [k[0], +k.slice(2)]);
 
+    function authorHTML(k) {
+      const a = pins[k], facts = ["#" + a.rank + " expert", "fit " + a.fit + "%", a.institution, a.h_index != null ? "h-index " + a.h_index : "", a.citations != null ? a.citations + " citations" : ""].filter(Boolean);
+      const li = (t, url, year) => `<li>${url && /^https?:\/\//i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}${year ? ` <span style="color:#777">(${esc(year)})</span>` : ""}</li>`;
+      const own = (a.points || []).map(i => { const d = (opts.lookup && opts.lookup(points[i])) || {}; return li(d.title || points[i].title || "Untitled", d.link, d.year); }).join("");
+      const lab = (a.lab || []).map(r => li(r.title, "", r.year)).join("");
+      return `<div class="t">${a.id ? `<a href="https://openalex.org/${esc(a.id)}" target="_blank" rel="noopener">${esc(a.name)}</a>` : esc(a.name)}</div>` +
+        `<div class="m">${facts.map(esc).join(" · ")}${a.spread ? " · spread " + Math.round(a.spread * 100) + "% of the map" : ""}</div>` +
+        (own ? `<div class="m" style="margin-top:6px"><b>In this search</b> (highlighted)</div><ol class="au-l">${own}</ol>` : "") +
+        (lab ? `<div class="m" style="margin-top:6px"><b>Relevant lab papers</b> (placed among their nearest papers here)</div><ol class="au-l">${lab}</ol>` : "");
+    }
     function metaOf(i) {
       const p = points[i], d = (opts.lookup && opts.lookup(p)) || {};
       const url = d.link || d.url || (d.doi ? "https://doi.org/" + String(d.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//, "") : "");
@@ -524,6 +578,8 @@
       $$(".kl-gap").forEach(m => m.classList.toggle("on", g != null && +m.dataset.g === g));
       $$(".kl-row").forEach(r => { const on = r.dataset.k === k; r.classList.toggle("on", on); r.querySelector("button").setAttribute("aria-expanded", on ? "true" : "false"); });
       const pi = st.hp != null ? st.hp : st.pp;
+      const ak = st.ha != null ? st.ha : st.pa, auSet = ak != null && pins[ak] ? new Set(pins[ak].points || []) : null;
+      $$(".kl-au").forEach(m => m.classList.toggle("on", +m.dataset.a === ak));
       $$(".kl-pt").forEach(el => {
         const i = +el.dataset.i, big = i === st.hp || i === st.pp;
         let op = "";
@@ -531,19 +587,21 @@
         else if (c != null && !big && +el.dataset.c !== c) op = (0.3 + 0.7 * (+el.dataset.c < 0 ? (share[i][c] || 0) : 0)).toFixed(2);
         el.style.opacity = op;
         const ring = gset && gk[0] !== "t" && gset.has(i);
-        el.setAttribute("r", big ? "7" : ring ? "6" : "5");
-        el.setAttribute("stroke", big || ring ? INK : PAPER);
+        const au = auSet && auSet.has(i);
+        if (auSet && !au && !big) el.style.opacity = "0.15";
+        el.setAttribute("r", ((big ? 7 : ring || au ? 6 : 5) * inv()).toFixed(2));
+        el.setAttribute("stroke", big || ring || au ? INK : PAPER);
         el.setAttribute("stroke-width", i === st.pp ? "2.5" : big ? "1.8" : ring ? "1.4" : "2");
       });
       // The hovered / pinned dot is drawn again on a top layer (pointer-events none) instead of moving its element
       // to the front: moving an element under the pointer mid-click makes some browsers drop the click.
       svg.querySelector(".kl-top").innerHTML = [...new Set([st.pp, st.hp].filter(x => x != null))].map(x => {
         const el = svg.querySelector(`.kl-pt[data-i="${x}"]`);
-        return el ? `<circle cx="${el.getAttribute("cx")}" cy="${el.getAttribute("cy")}" r="7" fill="${el.getAttribute("fill")}" stroke="${INK}" stroke-width="${x === st.pp ? 2.5 : 1.8}"/>` : "";
+        return el ? `<circle cx="${el.getAttribute("cx")}" cy="${el.getAttribute("cy")}" r="${(7 * inv()).toFixed(2)}" fill="${el.getAttribute("fill")}" stroke="${INK}" stroke-width="${x === st.pp ? 2.5 : 1.8}"/>` : "";
       }).join("");
       // The hovered (or pinned) paper, only while there is one.
-      paperBox.classList.toggle("show", pi != null);
-      paperBox.innerHTML = pi == null ? "" : metaOf(pi);
+      paperBox.classList.toggle("show", pi != null || auSet != null);
+      paperBox.innerHTML = pi != null ? metaOf(pi) : auSet ? authorHTML(ak) : "";
       // The detail panel, only while a row is extended.
       if (k !== shownKey) {
         shownKey = k;
@@ -580,11 +638,13 @@
     const hoverKey = k => { clearTimeout(leaveT); if (st.hk !== k) { st.hk = k; apply(); } };
     const leaveKey = () => { clearTimeout(leaveT); leaveT = setTimeout(() => { if (st.hk != null || st.hg != null) { st.hk = null; st.hg = null; apply(); } }, 220); };
     const pinKey = k => { const off = st.pk === k; st.pk = off ? null : k; st.pg = null; st.hk = st.pk; apply(); };
-    const clearAll = () => { st.pk = null; st.pg = null; st.pp = null; st.hk = null; st.hg = null; apply(); };
+    const clearAll = () => { st.pk = null; st.pg = null; st.pp = null; st.hk = null; st.hg = null; st.pa = null; st.ha = null; apply(); };
 
+    const view = { x: -2, y: -2, w: V + 4 };               // the SVG viewBox (zoom); square
+    const inv = () => view.w / (V + 4);                     // 1 = whole map; markers are scaled by it to keep their size
     const toMap = e => {
-      const r = svg.getBoundingClientRect(), s = (V + 4) / r.width;
-      return [((e.clientX - r.left) * s - 2) / V, ((e.clientY - r.top) * s - 2) / V];
+      const r = svg.getBoundingClientRect(), s = view.w / r.width;
+      return [(view.x + (e.clientX - r.left) * s) / V, (view.y + (e.clientY - r.top) * s) / V];
     };
     const regionAt = (x, y) => { for (const id in outer) if (inside(outer[id].pts, x, y)) return +id; return null; };
     let mapKey = null;                                     // the region/marker the pointer is over on the map
@@ -592,12 +652,19 @@
 
     // Papers: hover shows a paper while the pointer is on it; a click pins it (clicking it again keeps it pinned, so a
     // double-click can't release it); a click outside the landscape, on empty map space, or Esc releases it.
-    svg.addEventListener("mouseover", e => { const pt = e.target.closest(".kl-pt"); if (pt) { st.hp = +pt.dataset.i; apply(); } });
+    svg.addEventListener("mouseover", e => {
+      const pt = e.target.closest(".kl-pt"); if (pt) { st.hp = +pt.dataset.i; apply(); }
+      const am = e.target.closest(".kl-au"); if (am && st.ha !== +am.dataset.a) { st.ha = +am.dataset.a; apply(); }
+    });
+    svg.addEventListener("mouseout", e => {
+      const am = e.target.closest(".kl-au");
+      if (am && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest(".kl-au") === am)) { st.ha = null; apply(); }
+    });
     svg.addEventListener("mouseout", e => { const pt = e.target.closest(".kl-pt"); if (pt && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest(".kl-pt") === pt)) { st.hp = null; apply(); } });
     // Regions (hit-test on each topic's outermost own ring), gap markers and the query pin
     svg.addEventListener("mousemove", e => {
       qOn(!!e.target.closest(".kl-q"));
-      if (e.target.closest(".kl-pt,.kl-q")) return;
+      if (e.target.closest(".kl-pt,.kl-q,.kl-au")) return;
       const m = e.target.closest(".kl-gap");
       let k = null;
       if (m) k = "g:" + m.dataset.g;
@@ -608,13 +675,98 @@
     svg.addEventListener("mouseleave", () => { mapKey = null; st.hp = null; svg.style.cursor = ""; qOn(false); leaveKey(); apply(); });
     // Pin on PRESS: pressing on a dot pins its paper at once, and the click that follows (whatever element the
     // browser reports it on) can't release it or pin a topic instead.
-    let pressedDot = false;
+    let pressedDot = false, drag = null, panned = false;
+    // ---- zoom (admin): scroll on the map or the +/− buttons; drag to pan when zoomed in ----
+    const MINW = (V + 4) / 16, zl = root.querySelector(".kl-zc .zl");
+    function setView() {
+      view.w = Math.min(V + 4, Math.max(MINW, view.w));
+      view.x = Math.min(V + 2 - view.w, Math.max(-2, view.x));
+      view.y = Math.min(V + 2 - view.w, Math.max(-2, view.y));
+      svg.setAttribute("viewBox", `${view.x.toFixed(2)} ${view.y.toFixed(2)} ${view.w.toFixed(2)} ${view.w.toFixed(2)}`);
+      const z = inv();
+      svg.querySelectorAll(".kl-gap,.kl-q,.kl-au").forEach(el => {
+        if (!el.dataset.t) el.dataset.t = el.getAttribute("transform");
+        el.setAttribute("transform", `${el.dataset.t} scale(${z.toFixed(4)})`);
+      });
+      fanPins();
+      if (zl) { zl.hidden = z > 0.999; zl.textContent = (1 / z).toFixed(1) + "×"; }
+      const zb = root.querySelectorAll(".kl-zc .zb button");
+      if (zb.length) { zb[0].disabled = view.w <= MINW + 0.01; zb[1].disabled = zb[2].disabled = z > 0.999; }
+      apply();
+    }
+    // Pins closer than a pin's width on screen fan out around their spot (a dashed line points to it); they
+    // separate on their own as the map is zoomed in.
+    function fanPins() {
+      const els = $$(".kl-au"), z = inv(), P = els.map(el => ({ el, x: clamp01(pins[+el.dataset.a].x) * V / z, y: clamp01(pins[+el.dataset.a].y) * V / z }));
+      const used = new Set();
+      P.forEach((p, i) => {
+        if (used.has(i)) return;
+        const grp = [i]; used.add(i);
+        P.forEach((q, j) => { if (!used.has(j) && Math.hypot(q.x - p.x, q.y - p.y) < 24) { grp.push(j); used.add(j); } });
+        const R = grp.length > 1 ? 14 + 5 * grp.length : 0;
+        grp.forEach((j, n) => {
+          const ang = -Math.PI / 2 + (2 * Math.PI * n) / grp.length, dx = R * Math.cos(ang), dy = R ? R * Math.sin(ang) + 8 : 0;
+          P[j].el.querySelector(".off").setAttribute("transform", `translate(${dx.toFixed(1)} ${dy.toFixed(1)})`);
+          const ln = P[j].el.querySelector(".lk"); ln.setAttribute("x2", dx.toFixed(1)); ln.setAttribute("y2", dy.toFixed(1));
+        });
+      });
+    }
+    function zoomAt(f, cx, cy) {                             // f > 1 zooms in, keeping (cx, cy) (client px) still
+      const r = svg.getBoundingClientRect(), s = view.w / r.width;
+      const ux = view.x + (cx - r.left) * s, uy = view.y + (cy - r.top) * s, w = Math.min(V + 4, Math.max(MINW, view.w / f));
+      view.x = ux - (cx - r.left) * (w / r.width); view.y = uy - (cy - r.top) * (w / r.width); view.w = w; setView();
+    }
+    if (ZOOM) {
+      mapEl0.classList.add("zoomable");
+      svg.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0018)), e.clientX, e.clientY); }, { passive: false });
+      root.querySelectorAll(".kl-zc .zb button").forEach(b => b.addEventListener("click", e => {
+        e.stopPropagation();
+        const r = svg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        if (b.dataset.z === "reset") { view.x = -2; view.y = -2; view.w = V + 4; setView(); } else zoomAt(b.dataset.z === "in" ? 1.6 : 1 / 1.6, cx, cy);
+      }));
+      if (host.__klPan) { window.removeEventListener("pointermove", host.__klPan); window.removeEventListener("pointerup", host.__klPanEnd); }
+      host.__klPan = e => {
+        if (!drag) return;
+        const r = svg.getBoundingClientRect(), s = view.w / r.width, dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+        drag.moved = true; svg.classList.add("pan");
+        view.x = drag.vx - dx * s; view.y = drag.vy - dy * s; setView();
+      };
+      host.__klPanEnd = () => { if (drag && drag.moved) panned = true; drag = null; svg.classList.remove("pan"); };
+      window.addEventListener("pointermove", host.__klPan);
+      window.addEventListener("pointerup", host.__klPanEnd);
+    }
+    const auChk = root.querySelector(".kl-auchk");
+    if (auChk) auChk.addEventListener("change", async () => {
+      if (auChk.checked && !pins.length && !expertsRun && opts.onFindAuthors) {
+        const lab = auChk.parentNode.querySelector("span"); auChk.disabled = true;
+        try {
+          await opts.onFindAuthors(msg => { lab.textContent = msg.length > 60 ? msg.slice(0, 57) + "…" : msg; });
+          try { localStorage.setItem("eratost_kl_authors", "1"); } catch (_) {}
+          render(host, tm, Object.assign({}, opts, { mode }));
+        } catch (err) { lab.textContent = "Could not find the experts: " + (err.message || err); auChk.checked = false; auChk.disabled = false; }
+        return;
+      }
+      showAu = auChk.checked;
+      try { localStorage.setItem("eratost_kl_authors", showAu ? "1" : "0"); } catch (_) {}
+      svg.querySelector(".kl-aus").style.display = showAu ? "" : "none";
+      if (!showAu) { st.pa = null; st.ha = null; }
+      else if (!pins.length) return;
+      setView();
+    });
+    $$(".kl-au").forEach(m => m.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const k = +m.dataset.a; st.pa = st.pa === k ? null : k; apply(); } }));
     svg.addEventListener("pointerdown", e => {
+      if (ZOOM && view.w < V + 4 - 0.5 && e.button === 0 && !e.target.closest(".kl-pt,.kl-au,.kl-gap,.kl-q")) {
+        drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
+      }
       const pt = e.target.closest(".kl-pt");
       pressedDot = !!pt;
       if (pt) { st.pp = +pt.dataset.i; st.hp = null; apply(); }
     });
     svg.addEventListener("click", e => {
+      if (panned) { panned = false; return; }                 // the end of a drag is not a click
+      const am = e.target.closest(".kl-au");
+      if (am) { const k = +am.dataset.a; st.pa = st.pa === k ? null : k; st.pp = null; apply(); return; }
       const pt = e.target.closest(".kl-pt"), m = e.target.closest(".kl-gap");
       if (pressedDot || pt) { pressedDot = false; if (pt) { st.pp = +pt.dataset.i; st.hp = null; apply(); } return; }
       if (m) { pinKey("g:" + m.dataset.g); return; }
@@ -702,7 +854,7 @@
     if (host.__klKey) document.removeEventListener("keydown", host.__klKey);
     host.__klKey = e => { if (e.key === "Escape" && root.isConnected) clearAll(); };
     document.addEventListener("keydown", host.__klKey);
-    apply();
+    if (ZOOM || pins.length) setView(); else apply();
   }
 
   // A click on a gap elsewhere extends that gap's row.
