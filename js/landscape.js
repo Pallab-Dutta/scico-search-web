@@ -42,7 +42,7 @@
 .kl-map{grid-area:map;position:relative;aspect-ratio:1/1;background:${PAPER};border-radius:8px;width:calc(100% - 14px)}
 .kl-map svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
 /* Admin: zoom + author pins (2026-12-15). Strokes keep their screen width when zoomed; markers keep their size. */
-.kl-map.zoomable svg *{vector-effect:non-scaling-stroke}
+.kl-map.zoomable svg :is(path,line,rect,polyline,polygon):not(.kl-gap *,.kl-q *,.kl-au *){vector-effect:non-scaling-stroke}
 .kl-map.zoomable svg.pan{cursor:grabbing!important}
 .kl-zc{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;z-index:2}
 .kl-zc .zb{display:flex;flex-direction:column;border:1.5px solid ${RULE};border-radius:6px;background:#fff;overflow:hidden}
@@ -50,6 +50,8 @@
 .kl-zc .zb button+button{border-top:1px solid ${RULE}}
 .kl-zc .zb button:hover{background:#f1f3f5}.kl-zc .zb button:disabled{color:#bbb;cursor:default;background:#fff}
 .kl-zc label{display:flex;align-items:center;gap:5px;font:500 12px system-ui;color:${INK};background:rgba(255,255,255,.92);border:1.5px solid ${RULE};border-radius:6px;padding:3px 7px;cursor:pointer;white-space:nowrap}
+.kl-zc .kl-hd{font:600 12px system-ui;color:${INK};background:#fff;border:1.5px solid ${RULE};border-radius:6px;padding:4px 8px;cursor:pointer}
+.kl-zc .kl-hd:hover{border-color:${INK}}.kl-zc .kl-hd:disabled{color:#999;cursor:progress}
 .kl-zc .zl{font:500 11px system-ui;color:#666;background:rgba(255,255,255,.85);border-radius:4px;padding:1px 5px}
 .kl-au{cursor:pointer;outline:none}.kl-au:focus-visible .ph{stroke:${INK};stroke-width:3}
 .kl-au .pb{transition:transform .12s}.kl-au:hover .pb,.kl-au.on .pb{transform:scale(1.18)}
@@ -153,13 +155,15 @@
   }
 
   // The density field as an image: paper blended with grey at alpha t * 0.62 (darker = denser).
-  function fieldURL(f) {
-    const S = 480, cv = document.createElement("canvas");
+  // The density shading as a PNG: the whole map (480 px) or, for an HD export, the region [vx, vx + vw] x
+  // [vy, vy + vw] (map units) at S px.
+  function fieldURL(f, S = 480, vx = 0, vy = 0, vw = V) {
+    const cv = document.createElement("canvas");
     cv.width = S; cv.height = S;
     const cx = cv.getContext("2d"), img = cx.createImageData(S, S), d = img.data;
     const P = [251, 247, 239], Gc = [82, 81, 78];
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const a = clamp01(f(x / (S - 1), y / (S - 1))) * MAXA, i = (y * S + x) * 4;
+      const a = clamp01(f((vx + (x / (S - 1)) * vw) / V, (vy + (y / (S - 1)) * vw) / V)) * MAXA, i = (y * S + x) * 4;
       d[i] = P[0] + (Gc[0] - P[0]) * a; d[i + 1] = P[1] + (Gc[1] - P[1]) * a; d[i + 2] = P[2] + (Gc[2] - P[2]) * a; d[i + 3] = 255;
     }
     cx.putImageData(img, 0, 0);
@@ -377,7 +381,8 @@
     const auLabel = pins.length ? `Show authors' pins (${pins.length})` : expertsRun ? "Authors' pins: no expert on this map" : "Show authors' pins (finds the experts first)";
     const zcHTML = ZOOM || AUON ? `<div class="kl-zc">` +
       (AUON ? `<label title="The Experts tab's ranked authors, each placed at the mean position of their papers in this search and of their relevant lab papers (placed among their 5 nearest search papers)"><input type="checkbox" class="kl-auchk"${showAu && pins.length ? " checked" : ""}${expertsRun && !pins.length ? " disabled" : ""}> <span>${auLabel}</span></label>` : "") +
-      (ZOOM ? `<div class="zb"><button type="button" data-z="in" title="Zoom in (or scroll on the map)">+</button><button type="button" data-z="out" title="Zoom out">−</button><button type="button" data-z="reset" title="Whole map">⟲</button></div><span class="zl" hidden></span>` : "") +
+      (ZOOM ? `<button type="button" class="kl-hd" title="Save this view as a high-resolution PNG, with the topic and gap blocks beside it (what you see: zoom, pins, highlight)">HD image ⤓</button>` +
+      `<div class="zb"><button type="button" data-z="in" title="Zoom in (or scroll on the map)">+</button><button type="button" data-z="out" title="Zoom out">−</button><button type="button" data-z="reset" title="Whole map">⟲</button></div><span class="zl" hidden></span>` : "") +
       `</div>` : "";
 
     const swatches = Array.from({ length: 7 }, (_, i) => `<i style="background:${tint(GREY, (0.05 + (i / 6) * (MAXA - 0.05)).toFixed(3))}"></i>`).join("");
@@ -591,13 +596,13 @@
         if (auSet && !au && !big) el.style.opacity = "0.15";
         el.setAttribute("r", ((big ? 7 : ring || au ? 6 : 5) * inv()).toFixed(2));
         el.setAttribute("stroke", big || ring || au ? INK : PAPER);
-        el.setAttribute("stroke-width", i === st.pp ? "2.5" : big ? "1.8" : ring ? "1.4" : "2");
+        el.setAttribute("stroke-width", ((i === st.pp ? 2.5 : big ? 1.8 : ring ? 1.4 : 2) * inv()).toFixed(3));
       });
       // The hovered / pinned dot is drawn again on a top layer (pointer-events none) instead of moving its element
       // to the front: moving an element under the pointer mid-click makes some browsers drop the click.
       svg.querySelector(".kl-top").innerHTML = [...new Set([st.pp, st.hp].filter(x => x != null))].map(x => {
         const el = svg.querySelector(`.kl-pt[data-i="${x}"]`);
-        return el ? `<circle cx="${el.getAttribute("cx")}" cy="${el.getAttribute("cy")}" r="${(7 * inv()).toFixed(2)}" fill="${el.getAttribute("fill")}" stroke="${INK}" stroke-width="${x === st.pp ? 2.5 : 1.8}"/>` : "";
+        return el ? `<circle cx="${el.getAttribute("cx")}" cy="${el.getAttribute("cy")}" r="${(7 * inv()).toFixed(2)}" fill="${el.getAttribute("fill")}" stroke="${INK}" stroke-width="${((x === st.pp ? 2.5 : 1.8) * inv()).toFixed(3)}"/>` : "";
       }).join("");
       // The hovered (or pinned) paper, only while there is one.
       paperBox.classList.toggle("show", pi != null || auSet != null);
@@ -736,6 +741,84 @@
       window.addEventListener("pointermove", host.__klPan);
       window.addEventListener("pointerup", host.__klPanEnd);
     }
+    // ---- HD image (admin): the map as seen + the topic / gap blocks + query + legend, one PNG ----
+    async function exportPNG(scale = 2) {
+      const MAP = 1200, PAD = 48, COLW = 560, GAP = 44, W = PAD * 2 + MAP + GAP + COLW;
+      const FONT = "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+      const ctx = document.createElement("canvas").getContext("2d");
+      const wrap = (t, px, w, weight = 500) => {
+        ctx.font = `${weight} ${px}px ${FONT}`;
+        const out = []; let line = "";
+        String(t).split(/\s+/).forEach(word => { const tr = line ? line + " " + word : word; if (ctx.measureText(tr).width > w && line) { out.push(line); line = word; } else line = tr; });
+        if (line) out.push(line); return out;
+      };
+      const X = t => esc(t);
+      // header: the query
+      const qLines = qText ? wrap(qText, 30, W - PAD * 2, 600) : [];
+      let y = PAD;
+      let head = `<text x="${PAD}" y="${y + 18}" font-family="${FONT}" font-size="18" font-weight="600" fill="#6b6a66" letter-spacing="1.5">KNOWLEDGE LANDSCAPE</text>`;
+      y += 30;
+      qLines.forEach((l, i) => { head += `<text x="${PAD}" y="${y + 32 + i * 38}" font-family="${FONT}" font-size="30" font-weight="600" fill="${INK}">${X(l)}</text>`; });
+      y += qLines.length * 38 + 26;
+      const mapY = y;
+      // the map: a copy of the live SVG (current zoom, pins, highlight), the shading re-rendered at full size
+      const clone = svg.cloneNode(true);
+      clone.removeAttribute("style"); clone.removeAttribute("class");
+      const vb = clone.getAttribute("viewBox").split(/\s+/).map(Number);
+      const img = clone.querySelector('image[preserveAspectRatio="none"]');
+      if (img && grid) { img.setAttribute("href", fieldURL(f, Math.round(MAP * scale), vb[0], vb[1], vb[2])); img.setAttribute("x", vb[0]); img.setAttribute("y", vb[1]); img.setAttribute("width", vb[2]); img.setAttribute("height", vb[2]); }
+      if (ZOOM) clone.querySelectorAll("path,line,rect,polyline,polygon").forEach(el => { if (!el.closest(".kl-gap,.kl-q,.kl-au")) el.setAttribute("vector-effect", "non-scaling-stroke"); });
+      clone.querySelectorAll("title").forEach(t => t.remove());
+      clone.setAttribute("x", PAD); clone.setAttribute("y", mapY); clone.setAttribute("width", MAP); clone.setAttribute("height", MAP);
+      const mapSVG = new XMLSerializer().serializeToString(clone);
+      // the blocks: one per topic / gap, as on the page
+      const cx0 = PAD + MAP + GAP, TW = COLW - 74;
+      const blocks = items.map(it => ({ it, lines: wrap(it.kind === "g" ? "Gap: " + it.name : it.name, 24, TW, 500) }));
+      const hOf = b => b.lines.length * 30 + 30, total = blocks.reduce((s, b) => s + hOf(b) + 14, -14);
+      let by = mapY + Math.max(0, (MAP - total) / 2), rows = "";
+      const ak = active();
+      blocks.forEach(b => {
+        const h = hOf(b), on = ak === b.it.key, col = b.it.col;
+        rows += `<rect x="${cx0}" y="${by}" width="${COLW}" height="${h}" rx="12" fill="${on ? tint(col, b.it.kind === "g" ? 0.1 : 0.12) : "#fff"}" stroke="${on ? col : RULE}" stroke-width="${on ? 3 : 2}"/>`;
+        const my = by + h / 2;
+        rows += b.it.kind === "t"
+          ? `<circle cx="${cx0 + 32}" cy="${my}" r="9" fill="none" stroke="${col}" stroke-width="3.5"/>`
+          : `<rect x="${cx0 + 32 - 6.5}" y="${my - 6.5}" width="13" height="13" transform="rotate(45 ${cx0 + 32} ${my})" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>`;
+        b.lines.forEach((l, i) => { rows += `<text x="${cx0 + 56}" y="${by + 15 + 23 + i * 30}" font-family="${FONT}" font-size="24" font-weight="500" fill="${INK}">${X(l)}</text>`; });
+        by += h + 14;
+      });
+      if (!gaps.length) rows += `<text x="${cx0}" y="${by + 22}" font-family="${FONT}" font-size="18" fill="#6b6a66">No prominent gap between topics.</text>`;
+      // legend + credit under the map
+      const ly = mapY + MAP + 30;
+      let leg = `<text x="${PAD}" y="${ly + 18}" font-family="${FONT}" font-size="19" font-weight="600" fill="${INK}">Knowledge density</text>`;
+      for (let i = 0; i < 7; i++) leg += `<rect x="${PAD + 190 + i * 40}" y="${ly + 2}" width="36" height="18" rx="3" fill="${tint(GREY, (0.05 + (i / 6) * (MAXA - 0.05)).toFixed(3))}"/>`;
+      leg += `<text x="${PAD + 190}" y="${ly + 42}" font-family="${FONT}" font-size="15" fill="#6b6a66">low</text><text x="${PAD + 190 + 276}" y="${ly + 42}" text-anchor="end" font-family="${FONT}" font-size="15" fill="#6b6a66">high</text>`;
+      leg += `<g transform="translate(${PAD + 560} ${ly + 24}) scale(1.3)"><path d="${PIN}" fill="${INK}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></g><text x="${PAD + 584}" y="${ly + 18}" font-family="${FONT}" font-size="19" fill="${INK}">your query</text>`;
+      if (showAu && pins.length) leg += `<g transform="translate(${PAD + 760} ${ly + 30}) scale(.85)"><path d="${APIN}" fill="#fff" stroke="${GREY}" stroke-width="2"/><circle cy="-26" r="10.5" fill="${GREY}"/></g><text x="${PAD + 784}" y="${ly + 18}" font-family="${FONT}" font-size="19" fill="${INK}">expert (Experts ranking)</text>`;
+      leg += `<text x="${W - PAD}" y="${ly + 18}" text-anchor="end" font-family="${FONT}" font-size="19" font-weight="600" fill="${INK}">Eratost</text>` +
+        `<text x="${W - PAD}" y="${ly + 42}" text-anchor="end" font-family="${FONT}" font-size="15" fill="#6b6a66">search.scicoagent.com</text>`;
+      const H = Math.max(ly + 60, by) + PAD;
+      const doc = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
+        `<rect width="${W}" height="${H}" fill="#fff"/>${head}${mapSVG}${rows}${leg}</svg>`;
+      const url = URL.createObjectURL(new Blob([doc], { type: "image/svg+xml;charset=utf-8" }));
+      try {
+        const im = new Image();
+        await new Promise((ok, bad) => { im.onload = ok; im.onerror = () => bad(new Error("the image could not be drawn")); im.src = url; });
+        const cv = document.createElement("canvas"); cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
+        const c2 = cv.getContext("2d"); c2.imageSmoothingQuality = "high"; c2.drawImage(im, 0, 0, cv.width, cv.height);
+        const blob = await new Promise(ok => cv.toBlob(ok, "image/png"));
+        const a = document.createElement("a"), slug = (qText || "landscape").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+        a.href = URL.createObjectURL(blob); a.download = `eratost-landscape-${slug || "map"}.png`;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        return { width: cv.width, height: cv.height };
+      } finally { URL.revokeObjectURL(url); }
+    }
+    const hdBtn = root.querySelector(".kl-zc .kl-hd");
+    if (hdBtn) hdBtn.addEventListener("click", async e => {
+      e.stopPropagation(); hdBtn.disabled = true; const t = hdBtn.textContent; hdBtn.textContent = "Rendering…";
+      try { await exportPNG(2); } catch (err) { alert("Could not save the image: " + (err.message || err)); }
+      hdBtn.disabled = false; hdBtn.textContent = t;
+    });
     const auChk = root.querySelector(".kl-auchk");
     if (auChk) auChk.addEventListener("change", async () => {
       if (auChk.checked && !pins.length && !expertsRun && opts.onFindAuthors) {
