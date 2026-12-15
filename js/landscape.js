@@ -800,19 +800,18 @@
         b.lines.forEach((l, i) => { rows += `<text x="${cx0 + 56}" y="${by + 15 + 23 + i * 30}" font-family="${FONT}" font-size="24" font-weight="500" fill="${INK}">${X(l)}</text>`; });
         by += h + 14;
       });
-      if (!gaps.length) rows += `<text x="${cx0}" y="${by + 22}" font-family="${FONT}" font-size="18" fill="#6b6a66">No prominent gap between topics.</text>`;
       // legend: under the blocks in the right column; credit: top right
-      let ly = by + 30, leg = "";
-      leg += `<text x="${cx0}" y="${ly + 24}" font-family="${FONT}" font-size="26" font-weight="600" fill="${INK}">Knowledge density</text>`;
-      ly += 40;
+      let ly = by + 56, leg = "";                          // legend text = the blocks' text size (24)
+      leg += `<text x="${cx0}" y="${ly + 22}" font-family="${FONT}" font-size="24" font-weight="600" fill="${INK}">Knowledge density</text>`;
+      ly += 42;
       for (let i = 0; i < 7; i++) leg += `<rect x="${cx0 + i * 56}" y="${ly}" width="50" height="24" rx="4" fill="${tint(GREY, (0.05 + (i / 6) * (MAXA - 0.05)).toFixed(3))}" stroke="${RULE}" stroke-width="1"/>`;
-      leg += `<text x="${cx0}" y="${ly + 52}" font-family="${FONT}" font-size="20" fill="#6b6a66">low</text><text x="${cx0 + 6 * 56 + 50}" y="${ly + 52}" text-anchor="end" font-family="${FONT}" font-size="20" fill="#6b6a66">high</text>`;
-      ly += 90;
+      leg += `<text x="${cx0}" y="${ly + 52}" font-family="${FONT}" font-size="24" fill="#6b6a66">low</text><text x="${cx0 + 6 * 56 + 50}" y="${ly + 52}" text-anchor="end" font-family="${FONT}" font-size="24" fill="#6b6a66">high</text>`;
+      ly += 124;
       leg += `<g transform="translate(${cx0 + 14} ${ly + 30}) scale(1.6)"><path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></g><text x="${cx0 + 46}" y="${ly + 10}" font-family="${FONT}" font-size="24" fill="${INK}">your query</text>`;
-      ly += 50;
+      ly += 66;
       if (showAu && pins.length) {
-        leg += `<g transform="translate(${cx0 + 14} ${ly + 34}) scale(1)"><path d="${APIN}" fill="#fff" stroke="${GREY}" stroke-width="2"/><circle cy="-26" r="10.5" fill="${GREY}"/></g><text x="${cx0 + 46}" y="${ly + 10}" font-family="${FONT}" font-size="24" fill="${INK}">expert (Experts ranking)</text>`;
-        ly += 50;
+        leg += `<g transform="translate(${cx0 + 14} ${ly + 34}) scale(1)"><path d="${APIN}" fill="#fff" stroke="${GREY}" stroke-width="2"/><circle cy="-26" r="10.5" fill="${GREY}"/></g><text x="${cx0 + 46}" y="${ly + 17}" font-family="${FONT}" font-size="24" fill="${INK}">expert (Experts ranking)</text>`;
+        ly += 66;
       }
       by = ly;
       leg += `<a href="https://search.scicoagent.com" target="_blank"><text x="${W - PAD}" y="${PAD + 30}" text-anchor="end" font-family="${FONT}" font-size="34" font-weight="700" fill="${INK}">Eratost</text>` +
