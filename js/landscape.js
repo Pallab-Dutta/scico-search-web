@@ -474,9 +474,9 @@
       })() + `</span>` +
         `<select class="kl-namer" aria-label="Model for naming">` + NAMERS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("") + `</select>` +
         `<button type="button" class="kl-apply kl-rename">Rename</button>` : "") + `</div>` +
-      // Projection: compare PCA with t-SNE + UMAP on this search (each built once, then kept).
+      // Projection: compare PCA, t-SNE + UMAP and ScaleMAP on this search (each built once, then kept).
       (opts.onProjection ? (() => {
-        const PN = { pca: "PCA", tsne_umap: "t-SNE + UMAP" };
+        const PN = { pca: "PCA", tsne_umap: "t-SNE + UMAP", scalemap: "ScaleMAP" };
         const ran = tm.method || "pca", asked = PN[ran] ? ran : (tm.projection || "pca");   // the button = what ran
         const cached = opts.projectionsCached || [];   // saved versions, "projection|text"
         const TN = { title: "Title only", title_abstract: "Title + abstract", abstract: "Abstract only", title_results: "Title + results" };
@@ -489,9 +489,9 @@
           `<span class="kl-site">${text !== "title" && nAbs != null ? `<b>${nAbs}</b> of ${nPts} papers placed by ${{ abstract: "abstract alone", title_results: "title + their abstract's result sentences" }[text] || "title + abstract"} (the rest by title)` : text === "title" ? "every paper placed by its title" : "older map: papers with a saved abstract used it"}` +
           ` · users get <b>${esc(TN[opts.userMapText] || "Title only")}</b></span></div>` +
           `<div class="kl-mode kl-proj" role="group" aria-label="Map projection (admin)"><span>Projection</span>` +
-          ["pca", "tsne_umap"].map(p => `<button type="button" data-p="${p}" data-t="${text}" aria-pressed="${asked === p}" title="${tip(p, text)}">${PN[p]}</button>`).join("") +
+          ["pca", "tsne_umap", "scalemap"].map(p => `<button type="button" data-p="${p}" data-t="${text}" aria-pressed="${asked === p}" title="${tip(p, text)}">${PN[p]}</button>`).join("") +
           `<span class="kl-site">This map ran <b>${esc(PN[ran] || ran)}</b>` +
-          (tm.projection === "tsne_umap" && ran !== "tsne_umap" ? ` <span style="color:#a23f3f">(t-SNE + UMAP unavailable on the server)</span>` : "") +
+          (PN[tm.projection] && tm.projection !== "pca" && ran !== tm.projection ? ` <span style="color:#a23f3f">(${esc(PN[tm.projection])} unavailable on the server)</span>` : "") +
           ` · users get <b>${esc(PN[opts.userProjection] || "PCA")}</b></span><span class="kl-site kl-pnote"></span></div>`;
       })() : "") : "";
     host.innerHTML = `<div class="kl">${toggle}<div class="kl-grid">` +   // no heading: the tab already says it

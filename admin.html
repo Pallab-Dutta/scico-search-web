@@ -59,6 +59,7 @@ tr.out td{opacity:.45}tr.out td:first-child{opacity:1}td input.cnt{cursor:pointe
   <div class="top"><h1>Eratost admin</h1><span class="mono" style="color:var(--muted)">waitlist and activity</span><span class="sp"></span>
     <input class="filter" id="q" placeholder="Filter: email, field, source…"/>
     <label class="mono" id="qlWrap" style="display:none;align-items:center;gap:6px;cursor:pointer" title="Show 'View AI Search Logs &amp; Queries Used' on the results page to every user (off: admins only)"><input type="checkbox" id="qlogs"/> Search logs for all users</label>
+    <label class="mono" id="smWrap" style="display:none;align-items:center;gap:6px" title="ScaleMAP projection for the Knowledge Landscape: UMAP that keeps relative density (scale_lambda 2). Applies to new maps; admins can still switch any search's map">ScaleMAP map <select id="smMode"><option value="admins">admins only</option><option value="all">everyone</option><option value="off">off</option></select></label>
     <label class="mono" id="rrWrap" style="display:none;align-items:center;gap:6px" title="Ranked relaxation: the Boolean is written from the question + 4 extended queries, its components are ranked by gemini-decision-1, and relaxation drops the least central one first (instead of trying every combination)">Ranked relaxation <select id="rrMode"><option value="admins">admins only</option><option value="all">everyone</option><option value="off">off</option></select></label>
     <label class="mono" id="lmWrap" style="display:none;align-items:center;gap:6px" title="Extended queries and the Boolean query: Gemini gemini-3.1-flash-lite, then gemini-3.5-flash-lite; Groq gpt-oss if neither answers">Flash-Lite models <select id="lmMode"><option value="admins">admins only</option><option value="all">everyone</option><option value="off">off</option></select></label>
     <label class="mono" id="dsWrap" style="display:none;align-items:center;gap:6px" title="Relevance score: gemini-decision-1 P(Closely relevant or Direct) (cutoff 0.5), then gemini-embedding-001 cosine (0.72), then bge-large cosine (0.65); ranking = relevance + recency bonus">Decision relevance <select id="dsMode"><option value="admins">admins only</option><option value="all">everyone</option><option value="off">off</option></select></label>
@@ -214,6 +215,12 @@ tr.out td{opacity:.45}tr.out td:first-child{opacity:1}td input.cnt{cursor:pointe
         try { const r = await fetch(base + "/admin/query-logs", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ public: on }) });
           if (!r.ok) throw new Error("HTTP " + r.status); e.target.checked = !!(await r.json()).query_logs_public; }
         catch (err) { e.target.checked = !on; alert("Could not change the setting: " + (err.message || err)); }
+        e.target.disabled = false; };
+      $("smMode").value = s.scalemap_map || "admins"; $("smWrap").style.display = "inline-flex";
+      $("smMode").onchange = async e => { const mode = e.target.value, prev = s.scalemap_map || "admins"; e.target.disabled = true;
+        try { const r = await fetch(base + "/admin/scalemap-map", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ mode }) });
+          if (!r.ok) throw new Error("HTTP " + r.status); s.scalemap_map = e.target.value = (await r.json()).scalemap_map; }
+        catch (err) { e.target.value = prev; alert("Could not change the setting: " + (err.message || err)); }
         e.target.disabled = false; };
       $("rrMode").value = s.ranked_relax || "admins"; $("rrWrap").style.display = "inline-flex";
       $("rrMode").onchange = async e => { const mode = e.target.value, prev = s.ranked_relax || "admins"; e.target.disabled = true;
