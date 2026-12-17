@@ -59,6 +59,7 @@ tr.out td{opacity:.45}tr.out td:first-child{opacity:1}td input.cnt{cursor:pointe
   <div class="top"><h1>Eratost admin</h1><span class="mono" style="color:var(--muted)">waitlist and activity</span><span class="sp"></span>
     <input class="filter" id="q" placeholder="Filter: email, field, source…"/>
     <label class="mono" id="qlWrap" style="display:none;align-items:center;gap:6px;cursor:pointer" title="Show 'View AI Search Logs &amp; Queries Used' on the results page to every user (off: admins only)"><input type="checkbox" id="qlogs"/> Search logs for all users</label>
+    <label class="mono" id="gmWrap" style="display:none;align-items:center;gap:6px" title="Gemini (Flash / Flash-Lite through QuotaAuditor) for the Boolean query, extended queries, the abstracts' result sentences, query planning and converge queries. Others keep the fallbacks (Groq models, cue-word rule)">Gemini <select id="gmMode"><option value="admins">admins only</option><option value="all">everyone</option><option value="off">off</option></select></label>
     <label class="mono" id="mpWrap" style="display:none;align-items:center;gap:6px" title="The 2D projection new Knowledge Landscape maps get. ScaleMAP keeps relative density (scale_lambda 2); densMAP keeps the most density but changes more between runs. Admins can still switch any search's map">Map projection: admins <select id="mpAdmins"><option value="pca">PCA</option><option value="tsne_umap">t-SNE + UMAP</option><option value="scalemap">ScaleMAP</option><option value="tsne_scalemap">t-SNE → ScaleMAP</option><option value="tsne_densmap">t-SNE → densMAP</option></select> users <select id="mpUsers"><option value="pca">PCA</option><option value="tsne_umap">t-SNE + UMAP</option><option value="scalemap">ScaleMAP</option><option value="tsne_scalemap">t-SNE → ScaleMAP</option><option value="tsne_densmap">t-SNE → densMAP</option></select></label>
     <label class="mono" id="rrWrap" style="display:none;align-items:center;gap:6px" title="Ranked relaxation: the Boolean is written from the question + 4 extended queries, its components are ranked by gemini-decision-1, and relaxation drops the least central one first (instead of trying every combination)">Ranked relaxation <select id="rrMode"><option value="admins">admins only</option><option value="all">everyone</option><option value="off">off</option></select></label>
     <label class="mono" id="lmWrap" style="display:none;align-items:center;gap:6px" title="Extended queries and the Boolean query: Gemini gemini-3.1-flash-lite, then gemini-3.5-flash-lite; Groq gpt-oss if neither answers">Flash-Lite models <select id="lmMode"><option value="admins">admins only</option><option value="all">everyone</option><option value="off">off</option></select></label>
@@ -215,6 +216,12 @@ tr.out td{opacity:.45}tr.out td:first-child{opacity:1}td input.cnt{cursor:pointe
         try { const r = await fetch(base + "/admin/query-logs", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ public: on }) });
           if (!r.ok) throw new Error("HTTP " + r.status); e.target.checked = !!(await r.json()).query_logs_public; }
         catch (err) { e.target.checked = !on; alert("Could not change the setting: " + (err.message || err)); }
+        e.target.disabled = false; };
+      $("gmMode").value = s.gemini || "admins"; $("gmWrap").style.display = "inline-flex";
+      $("gmMode").onchange = async e => { const mode = e.target.value, prev = s.gemini || "admins"; e.target.disabled = true;
+        try { const r = await fetch(base + "/admin/gemini", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ mode }) });
+          if (!r.ok) throw new Error("HTTP " + r.status); s.gemini = e.target.value = (await r.json()).gemini; }
+        catch (err) { e.target.value = prev; alert("Could not change the setting: " + (err.message || err)); }
         e.target.disabled = false; };
       $("mpWrap").style.display = "inline-flex";
       [["mpAdmins", "admins"], ["mpUsers", "users"]].forEach(([id, who]) => {
