@@ -296,7 +296,7 @@
 <script src="js/shell.js?v=20261031b"></script>
 <script src="js/drone.js?v=20261124a"></script>
 <script src="js/disconnectivity.js?v=20261124a"></script>
-<script src="js/landscape.js?v=20261221c"></script>
+<script src="js/landscape.js?v=20261221d"></script>
 <script>
   const $ = id => document.getElementById(id);
   const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
@@ -974,7 +974,8 @@
     USER_TEXT = (me && me.map_text) || 'title';
     // Author pins on the map (+ zoom): admins set who sees them in admin.html ("admins" | "all" | "off")
     { const on=k=>{ const m=(me && me[k]) || 'admins'; return m==='all' || (m==='admins' && IS_ADMIN); };
-      PINS_ON=on('author_pins'); HD_ON=on('landscape_hd'); MD_ON=on('landscape_md'); }   // Landscape tools (admin.html switches)
+      PINS_ON=on('author_pins'); HD_ON=on('landscape_hd'); MD_ON=on('landscape_md');   // Landscape tools (admin.html switches)
+      if(window.KnowledgeLandscape && window.KnowledgeLandscape.setXmas) window.KnowledgeLandscape.setXmas(on('landscape_xmas')); }   // Christmas map (night look)
     LANDSCAPE = params.get('landscape')!=='0' && (LANDSCAPE_FOR==='all' || !!(me && (me.developer || me.is_admin)));
     $('tmTabLabel').textContent=tmName(); $('tmHead').style.display=LANDSCAPE?'none':'';
     try{ localStorage.setItem('eratost_kl', LANDSCAPE && LANDSCAPE_FOR!=='all' ? '1' : '0'); }catch(_){}

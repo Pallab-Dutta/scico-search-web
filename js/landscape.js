@@ -9,18 +9,36 @@
    window.KnowledgeLandscape.render(host, tm, {lookup(point) -> paper|null, onGap(i)}) */
 (function () {
   const QRED = "#e0352b";   // the query pin: location-pin red (owner, 2026-12-15)
-  // Christmas look (owner, 2026-12-21): papers as snowballs (still in their topic colour), authors as Christmas
-  // trees. On by itself 24-26 Dec (viewer's local date); ?xmas=1 previews it, ?xmas=0 turns it off.
-  const XMAS = (() => {
-    try { const q = new URLSearchParams(location.search).get("xmas"); if (q === "1" || q === "0") return q === "1"; } catch (_) {}
-    const d = new Date(); return d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 26;
-  })();
-  // Christmas palette (owner, 2026-12-21: "earthy, more like Christmas"): snow paper, the density hills in warm
-  // earth brown, topics in cranberry, pine, gold, plum, spruce and cinnamon.
-  const PAPER = XMAS ? "#fbfaf6" : "#fbf7ef", RULE = XMAS ? "#e4ddd2" : "#e3e2de", INK = "#0b0b0b",
-    GREY = XMAS ? "#5b4330" : "#52514e", UNCL = XMAS ? "#a89c8e" : "#a3a29b";
-  const COLORS = XMAS ? ["#b8262f", "#1f7a4a", "#c9962b", "#7a3e5a", "#2f6f73", "#9a5b2c"]
-                      : ["#2a78d6", "#eb6834", "#1baf7a", "#7E6BA8", "#C98A3E", "#4C9AA6"];
+  // Christmas look (owner, 2026-12-21). Who sees it is a site switch (admin.html "Christmas map": admins only |
+  // everyone | off), applied by results.html through KnowledgeLandscape.setXmas(on); ?xmas=1 / ?xmas=0 force it.
+  // The map is the night look of the Christmas Eve video: a black sky, papers as white snowflakes, the contour
+  // lines and topic edges as strings of warm-white bulbs, authors as glowing Christmas trees (no name bauble for
+  // now; the name is on hover and click), the query as a Santa hat, research gaps as snowmen.
+  const XQ = (() => { try { const q = new URLSearchParams(location.search).get("xmas"); return q === "1" || q === "0" ? q === "1" : null; } catch (_) { return null; } })();
+  let XMAS = XQ === true;
+  const INK = "#0b0b0b", NIGHT = "#05070c", BULB = "#ffe9b8", WIRE = "#3a2e1c", HL = "#ffd27a";
+  let PAPER, RULE, GREY, UNCL, COLORS;
+  // Christmas palette (owner, 2026-12-21: "earthy, more like Christmas"): topics in cranberry, pine, gold, plum,
+  // spruce and cinnamon; the page around the map in snow white and earth brown.
+  function palette() {
+    PAPER = XMAS ? "#fbfaf6" : "#fbf7ef"; RULE = XMAS ? "#e4ddd2" : "#e3e2de";
+    GREY = XMAS ? "#5b4330" : "#52514e"; UNCL = XMAS ? "#a89c8e" : "#a3a29b";
+    COLORS = XMAS ? ["#b8262f", "#1f7a4a", "#c9962b", "#7a3e5a", "#2f6f73", "#9a5b2c"]
+                  : ["#2a78d6", "#eb6834", "#1baf7a", "#7E6BA8", "#C98A3E", "#4C9AA6"];
+  }
+  palette();
+  function setXmas(on) {                                   // call before render(); a ?xmas= override wins
+    const v = XQ != null ? XQ : !!on;
+    if (v === XMAS) return;
+    XMAS = v; palette();
+    const s = document.getElementById("kl-css"); if (s) s.remove();   // re-injected in the new colours
+    if (window.KnowledgeLandscape) window.KnowledgeLandscape.COLORS = COLORS;
+  }
+  // A six-armed snowflake in a 0..1 box (a paper's fill pattern on the night map).
+  const FLAKE = Array.from({ length: 6 }, (_, k) => {
+    const a = k * Math.PI / 3, P = (r, d) => `${(0.5 + r * Math.cos(a + d)).toFixed(3)} ${(0.5 + r * Math.sin(a + d)).toFixed(3)}`;
+    return `M.5 .5L${P(0.46, 0)}M${P(0.28, 0)}L${P(0.38, 0.5)}M${P(0.28, 0)}L${P(0.38, -0.5)}`;
+  }).join("");
   // Christmas markers (owner, 2026-12-21): the query pin becomes a Santa hat (its base ring still marks the
   // spot), a research gap becomes a snowman (inside the same dashed ring).
   const HAT = `<path d="M-9,-10 C-8,-20 -2,-27 6,-27 C10,-27 13,-24 12,-20 C9,-23 6,-22 4.5,-18 C3.5,-15 4.5,-12 8,-10 Z" fill="#d42a2a" stroke="#8e1b1b" stroke-width=".8" stroke-linejoin="round"/>` +
@@ -59,7 +77,7 @@
 @media(min-width:761px){.kl{width:min(1160px,calc(100cqi - 56px));max-width:none;position:relative;left:50%;transform:translateX(-50%)}}
 .kl-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1.2fr) 28px minmax(0,1.05fr);
   grid-template-areas:"legend . . ." "map list conn panel" "paper paper . .";column-gap:0;row-gap:12px;align-items:start}
-.kl-map{grid-area:map;position:relative;aspect-ratio:1/1;background:${PAPER};border-radius:8px;width:calc(100% - 14px)}
+.kl-map{grid-area:map;position:relative;aspect-ratio:1/1;background:${XMAS ? NIGHT : PAPER};border-radius:8px;width:calc(100% - 14px)}
 .kl-map svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
 /* Admin: zoom + author pins (2026-12-15). Strokes keep their screen width when zoomed; markers keep their size. */
 .kl-map.zoomable svg :is(path,line,rect,polyline,polygon):not(.kl-gap *,.kl-q *,.kl-au *){vector-effect:non-scaling-stroke}
@@ -81,7 +99,7 @@
 .kl-zc .zl{font:500 11px system-ui;color:#666;background:rgba(255,255,255,.85);border-radius:4px;padding:1px 5px}
 .kl-au{cursor:pointer;outline:none}.kl-au:focus-visible .ph{stroke:${INK};stroke-width:3}
 .kl-au .pb{transition:transform .12s}.kl-au:hover .pb,.kl-au.on .pb{transform:scale(1.18)}
-.kl-au.on .ph{stroke:${INK};stroke-width:2.5}
+.kl-au.on .ph{stroke:${XMAS ? HL : INK};stroke-width:2.5}
 .kl-paper .au-l{margin:4px 0 0;padding-left:16px;font-size:12.5px}.kl-paper .au-l li{margin:2px 0}
 .kl-pt{cursor:pointer;transition:opacity .15s}
 .kl-reg path{transition:fill-opacity .2s}
@@ -92,6 +110,8 @@
 .kl-gap .sm{transform-box:fill-box;transform-origin:center;transition:transform .15s}.kl-gap:hover .sm,.kl-gap.on .sm{transform:scale(1.2)}
 .kl-gap.on .ring{animation:klring 1s ease-in-out infinite}
 @keyframes klring{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
+.kl-bulb-a{animation:kltw 2.8s ease-in-out infinite}.kl-bulb-b{animation:kltw 2.8s ease-in-out -1.4s infinite}
+@keyframes kltw{0%,100%{opacity:1}50%{opacity:.3}}
 .kl-gap.on .dia{fill:${INK}}
 .kl-q{cursor:pointer}
 .kl-q .pinb{transition:transform .15s}
@@ -161,7 +181,7 @@
   .kl-list{margin-top:0!important}
   .kl-row.on .kl-body{display:block}.kl-row.on .chev{transform:rotate(180deg)}
 }
-@media(prefers-reduced-motion:reduce){.kl-gap.on .ring,.kl-row.flash{animation:none}}`;
+@media(prefers-reduced-motion:reduce){.kl-gap.on .ring,.kl-row.flash,.kl-bulb-a,.kl-bulb-b{animation:none}}`;
     document.head.appendChild(s);
   }
 
@@ -363,24 +383,29 @@
       const own = rings.filter(r => r.cluster === c.id);
       if (!own.length) return "";
       const col = colorOf(c.id, known);
-      return `<g class="kl-reg" data-c="${c.id}">` + own.map(r => `<path d="${pathD(r.pts, true)}" fill="${col}" fill-opacity=".08"/>`).join("") + `</g>`;
+      return `<g class="kl-reg" data-c="${c.id}">` + own.map(r => `<path d="${pathD(r.pts, true)}" fill="${col}" fill-opacity="${XMAS ? ".16" : ".08"}"/>`).join("") + `</g>`;
     }).join("");
-    const lines = rings.map(r => `<path d="${pathD(r.pts, r.closed)}" fill="none" stroke="${GREY}" stroke-opacity="${(0.28 + 0.09 * (r.level - 1)).toFixed(2)}" stroke-width="1.5"/>`).join("");
-    const outers = Object.keys(outer).map(id => `<path class="kl-outer" data-c="${id}" d="${pathD(outer[id].pts, true)}" fill="none" stroke="${colorOf(+id, known)}" stroke-opacity=".75" stroke-width="2" stroke-dasharray="9 7"/>`).join("");
-    // Snowball: white where the light hits, the topic colour at the rim, so the colour still says the topic.
-    const snowIds = new Map();
-    const snow = col => { if (!snowIds.has(col)) snowIds.set(col, "kls" + snowIds.size); return `url(#${snowIds.get(col)}${UIDX})`; };
-    const UIDX = Math.random().toString(36).slice(2, 7);
+    // Night: each contour is a dark wire with warm-white bulbs (round dots of a dashed line), in two sets that
+    // twinkle in turn.
+    const bulbs = d => `<path d="${d}" fill="none" stroke="${WIRE}" stroke-width="1"/>` +
+      `<path class="kl-bulb-a" d="${d}" fill="none" stroke="${BULB}" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="0 22"/>` +
+      `<path class="kl-bulb-b" d="${d}" fill="none" stroke="${BULB}" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="0 22" stroke-dashoffset="11"/>`;
+    const lines = rings.map(r => XMAS ? bulbs(pathD(r.pts, r.closed)) : `<path d="${pathD(r.pts, r.closed)}" fill="none" stroke="${GREY}" stroke-opacity="${(0.28 + 0.09 * (r.level - 1)).toFixed(2)}" stroke-width="1.5"/>`).join("");
+    const outers = Object.keys(outer).map(id => XMAS
+      ? `<path class="kl-outer" data-c="${id}" d="${pathD(outer[id].pts, true)}" fill="none" stroke="${BULB}" stroke-opacity=".9" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 9"/>`
+      : `<path class="kl-outer" data-c="${id}" d="${pathD(outer[id].pts, true)}" fill="none" stroke="${colorOf(+id, known)}" stroke-opacity=".75" stroke-width="2" stroke-dasharray="9 7"/>`).join("");
+    // Night: a paper is a white snowflake (a fill pattern, so hover, highlight and zoom work as for dots).
+    const UIDX = Math.random().toString(36).slice(2, 7), RS = XMAS ? 1.35 : 1;   // RS: snowflakes a bit larger than dots
     const dots = points.map((p, i) => {
       const op = (0.78 + 0.22 * clamp01(p.score || 0)).toFixed(2);
       const fill = inC[i] != null ? colorOf(home[i] != null ? home[i] : inC[i], known) : mixColour(share[i]);
-      return `<circle class="kl-pt" data-i="${i}" data-c="${home[i] != null ? home[i] : -1}" cx="${(clamp01(p.x) * V).toFixed(1)}" cy="${(clamp01(p.y) * V).toFixed(1)}" r="5" fill="${XMAS ? snow(fill) : fill}" data-k="${fill}" fill-opacity="${op}" stroke="${XMAS ? fill : PAPER}" stroke-width="${XMAS ? 1.3 : 2}"><title>${esc(p.title)}</title></circle>`;
+      return `<circle class="kl-pt" data-i="${i}" data-c="${home[i] != null ? home[i] : -1}" cx="${(clamp01(p.x) * V).toFixed(1)}" cy="${(clamp01(p.y) * V).toFixed(1)}" r="${5 * RS}" fill="${XMAS ? `url(#klf${UIDX})` : fill}" data-k="${fill}" fill-opacity="${op}" stroke="${XMAS ? "none" : PAPER}" stroke-width="2"><title>${esc(p.title)}</title></circle>`;
     }).join("");
     const gapMarks = gaps.map((g, gi) => {
       const x = clamp01(g.x) * V, y = clamp01(g.y) * V, lab = String(g.label || "Research gap");
       return `<g class="kl-gap" data-g="${gi}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" tabindex="0" role="button" aria-label="${esc("Research gap: " + lab)}">` +
-        `<circle class="ring" r="17" fill="none" stroke="${INK}" stroke-width="2" stroke-dasharray="4 7"/>` +
-        (XMAS ? `<g class="sm">${SNOWMAN}</g>` : `<rect class="dia" x="-7" y="-7" width="14" height="14" transform="rotate(45)" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>`) +
+        `<circle class="ring" r="17" fill="none" stroke="${XMAS ? "#fff" : INK}" stroke-width="2" stroke-dasharray="4 7"/>` +
+        (XMAS ? `<g class="sm" filter="url(#klw${UIDX})">${SNOWMAN}</g>` : `<rect class="dia" x="-7" y="-7" width="14" height="14" transform="rotate(45)" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>`) +
         `<circle r="20" fill="transparent"/>` +
         `<title>${esc(lab)}</title></g>`;
     }).join("");
@@ -389,7 +414,7 @@
     // Pins stand in a small ring that marks the spot (owner, 2026-12-15: the bare tip read as a dot)
     // (the ring is hollow: a paper dot under a pin stays visible inside it; owner: never hide a paper for a pin)
     const ring = (col, rx, w = 1.8) => `<ellipse class="rg" rx="${rx}" ry="${(rx * 0.42).toFixed(2)}" fill="none" stroke="${col}" stroke-width="${w}"/>`;
-    const star = `<g class="kl-q" transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})">${ring(QRED, 8)}<g class="pinb" transform="scale(1.3)">` +
+    const star = `<g class="kl-q" transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})">${ring(QRED, 8)}<g class="pinb" transform="scale(1.3)"${XMAS ? ` filter="url(#klw${UIDX})"` : ""}>` +
       (XMAS ? HAT : `<path d="${PIN}" fill="${QRED}" stroke="${PAPER}" stroke-width="1.5"/><circle cy="-18" r="3.6" fill="${PAPER}"/>`) + `</g><title>your query</title></g>`;
     const uid = "kl" + Math.random().toString(36).slice(2, 8);
     // ---- admin: author pins + zoom (owner, 2026-12-15) ----
@@ -414,15 +439,13 @@
       if (XMAS) {
         const TREE = "M0,-44 L7,-32 L3.5,-32 L11,-21 L6.5,-21 L15,-9 L-15,-9 L-6.5,-21 L-11,-21 L-3.5,-32 L-7,-32 Z";
         const STAR = "M0,-50.5 L1.6,-47.2 L5.2,-46.8 L2.5,-44.4 L3.2,-40.8 L0,-42.6 L-3.2,-40.8 L-2.5,-44.4 L-5.2,-46.8 L-1.6,-47.2 Z";
-        const bauble = a.photo
-          ? `<clipPath id="${uid}a${k}"><circle cy="-21" r="7.5"/></clipPath><circle cy="-21" r="8.6" fill="${col}"/><image href="${esc(a.photo)}" x="-7.5" y="-28.5" width="15" height="15" clip-path="url(#${uid}a${k})" preserveAspectRatio="xMidYMid slice"/>`
-          : `<circle cy="-21" r="8" fill="${col}" stroke="#fff" stroke-width="1.2"/><text y="-18" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">${esc(initials(a.name))}</text>`;
+        // (owner, 2026-12-21: no name bauble on the trees for now; the name shows on hover and click)
         return `<g class="kl-au kl-tree" data-a="${k}" data-t="${t}" transform="${t}" tabindex="0" role="button" aria-label="${esc("Author: " + a.name)}">` +
-          `<line class="lk" x1="0" y1="0" x2="0" y2="0" stroke="${INK}" stroke-width="1" stroke-dasharray="2 2"/>` +
-          `<g class="off">${ring(col, 9)}<g class="pb"><rect x="-2.6" y="-9.5" width="5.2" height="5" fill="#7a4a26"/>` +
-          `<path class="ph" d="${TREE}" fill="#2e7d46" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>` +
+          `<line class="lk" x1="0" y1="0" x2="0" y2="0" stroke="#fff" stroke-opacity=".7" stroke-width="1" stroke-dasharray="2 2"/>` +
+          `<g class="off">${ring(col, 9)}<g class="pb" filter="url(#klt${UIDX})"><rect x="-2.6" y="-9.5" width="5.2" height="5" fill="#7a4a26"/>` +
+          `<path class="ph" d="${TREE}" fill="#2e7d46" stroke="#fff6cf" stroke-width="1.6" stroke-linejoin="round"/>` +
           `<circle cx="-8.5" cy="-12" r="1.7" fill="#e0352b"/><circle cx="9" cy="-13" r="1.7" fill="#f2c14e"/><circle cx="-3" cy="-35" r="1.4" fill="#f2c14e"/><circle cx="3.5" cy="-31.5" r="1.4" fill="#e0352b"/>` +
-          `${bauble}<path d="${STAR}" fill="#f2c14e" stroke="#b8860b" stroke-width=".6"/></g></g>` +
+          `<path d="${STAR}" fill="#f2c14e" stroke="#b8860b" stroke-width=".6"/></g></g>` +
           `<title>${esc("#" + a.rank + " " + a.name + (a.institution ? " · " + a.institution : "") + " · fit " + a.fit + "%")}</title></g>`;
       }
       return `<g class="kl-au" data-a="${k}" data-t="${t}" transform="${t}" tabindex="0" role="button" aria-label="${esc("Author: " + a.name)}">` +
@@ -542,12 +565,16 @@
       `<div class="qry"><b style="display:flex;align-items:center;gap:6px">${XMAS ? `<svg width="17" height="18" viewBox="-12 -29 28 33">${ring(QRED, 8, 1.5)}${HAT}</svg>` : `<svg width="13" height="17" viewBox="-11 -28 22 32">${ring(QRED, 8, 1.5)}<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></svg>`}your query</b>` +
       `<div class="q">${qText ? esc(qText) : "the pin on the map"}</div></div>${actHTML}</div>` +
       `<div class="kl-map"><svg viewBox="-2 -2 ${V + 4} ${V + 4}" role="img" aria-label="Knowledge landscape: ${points.length} papers in ${clusters.length} topics">` +
-      `<defs>${[...snowIds].map(([col, id]) => `<radialGradient id="${id}${UIDX}" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fdfdff"/><stop offset=".85" stop-color="${tint(col, 0.45)}"/><stop offset="1" stop-color="${col}"/></radialGradient>`).join("")}<clipPath id="${uid}"><rect x="0" y="0" width="${V}" height="${V}" rx="6"/></clipPath></defs>` +
-      `<g clip-path="url(#${uid})"><rect class="kl-bg" width="${V}" height="${V}" fill="${PAPER}"/>` +
-      (grid ? `<image href="${fieldURL(f)}" x="0" y="0" width="${V}" height="${V}" preserveAspectRatio="none" pointer-events="none"/>` : "") +
-      `<g stroke="${RULE}" stroke-width="1" pointer-events="none">${gridLines}</g>` +
-      `<g pointer-events="none">${regions}${lines}${outers}</g>${dots}<g class="kl-top" pointer-events="none"></g>${gapMarks}${star}<g class="kl-aus"${showAu ? "" : ' style="display:none"'}>${auHTML}</g></g>` +
-      `<rect width="${V}" height="${V}" rx="6" fill="none" stroke="${RULE}" stroke-width="1.5" pointer-events="none"/></svg>${zcHTML}</div>` +
+      `<defs><clipPath id="${uid}"><rect x="0" y="0" width="${V}" height="${V}" rx="6"/></clipPath>` +
+      (XMAS ? `<pattern id="klf${UIDX}" width="1" height="1" patternContentUnits="objectBoundingBox"><path d="${FLAKE}" fill="none" stroke="#fff" stroke-width=".1" stroke-linecap="round"/><circle cx=".5" cy=".5" r=".07" fill="#fff"/></pattern>` +
+        `<filter id="klg${UIDX}" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` +
+        `<filter id="klt${UIDX}" x="-60%" y="-40%" width="220%" height="180%"><feDropShadow dx="0" dy="0" stdDeviation="2.4" flood-color="#ffd65a" flood-opacity=".9"/></filter>` +
+        `<filter id="klw${UIDX}" x="-60%" y="-60%" width="220%" height="220%"><feDropShadow dx="0" dy="0" stdDeviation="2" flood-color="#fff" flood-opacity=".6"/></filter>` : "") + `</defs>` +
+      `<g clip-path="url(#${uid})"><rect class="kl-bg" width="${V}" height="${V}" fill="${XMAS ? NIGHT : PAPER}"/>` +
+      (grid && !XMAS ? `<image href="${fieldURL(f)}" x="0" y="0" width="${V}" height="${V}" preserveAspectRatio="none" pointer-events="none"/>` : "") +
+      (XMAS ? "" : `<g stroke="${RULE}" stroke-width="1" pointer-events="none">${gridLines}</g>`) +
+      `<g pointer-events="none">${regions}${XMAS ? `<g filter="url(#klg${UIDX})">${lines}${outers}</g>` : lines + outers}</g>${dots}<g class="kl-top" pointer-events="none"></g>${gapMarks}${star}<g class="kl-aus"${showAu ? "" : ' style="display:none"'}>${auHTML}</g></g>` +
+      `<rect width="${V}" height="${V}" rx="6" fill="none" stroke="${XMAS ? "#1c2230" : RULE}" stroke-width="1.5" pointer-events="none"/></svg>${zcHTML}</div>` +
       `<div class="kl-list">${rowsHTML}` + (gaps.length ? "" : `<div class="kl-none">No prominent gap between topics: coverage is fairly uniform.</div>`) + `</div>` +
       `<div class="kl-conn"><svg preserveAspectRatio="none"><path/></svg></div>` +
       `<div class="kl-side"><div class="kl-panel"></div></div>` +
@@ -640,9 +667,9 @@
       const gk = st.hg != null ? st.hg : st.pg, gset = gk ? new Set(groupIdx(gk)) : null;
       $$(".kl-reg").forEach(r => {
         const on = c != null && +r.dataset.c === c;
-        r.querySelectorAll("path").forEach(p => p.setAttribute("fill-opacity", on ? (gk && gk[0] === "b" ? ".22" : ".4") : ".08"));
+        r.querySelectorAll("path").forEach(p => p.setAttribute("fill-opacity", on ? (gk && gk[0] === "b" ? ".22" : ".4") : XMAS ? ".16" : ".08"));
       });
-      $$(".kl-outer").forEach(o => { const on = c != null && +o.dataset.c === c; o.setAttribute("stroke-width", on ? "3.5" : "2"); o.setAttribute("stroke-opacity", on ? "1" : ".75"); });
+      $$(".kl-outer").forEach(o => { const on = c != null && +o.dataset.c === c; o.setAttribute("stroke-width", XMAS ? (on ? "4.6" : "3") : on ? "3.5" : "2"); o.setAttribute("stroke-opacity", on ? "1" : XMAS ? ".9" : ".75"); });
       $$(".kl-gap").forEach(m => m.classList.toggle("on", g != null && +m.dataset.g === g));
       $$(".kl-row").forEach(r => { const on = r.dataset.k === k; r.classList.toggle("on", on); r.querySelector("button").setAttribute("aria-expanded", on ? "true" : "false"); });
       const pi = st.hp != null ? st.hp : st.pp;
@@ -657,15 +684,15 @@
         const ring = gset && gk[0] !== "t" && gset.has(i);
         const au = auSet && auSet.has(i);
         if (auSet && !au && !big) el.style.opacity = "0.15";
-        el.setAttribute("r", ((big ? 7 : ring || au ? 6 : 5) * inv()).toFixed(2));
-        el.setAttribute("stroke", big || ring || au ? INK : XMAS ? el.dataset.k : PAPER);   // snowball: rim in the topic colour
-        el.setAttribute("stroke-width", ((i === st.pp ? 2.5 : big ? 1.8 : ring ? 1.4 : XMAS ? 1.3 : 2) * inv()).toFixed(3));
+        el.setAttribute("r", ((big ? 7 : ring || au ? 6 : 5) * RS * inv()).toFixed(2));
+        el.setAttribute("stroke", big || ring || au ? (XMAS ? HL : INK) : XMAS ? "none" : PAPER);   // snowflake: a gold ring when marked
+        el.setAttribute("stroke-width", ((i === st.pp ? 2.5 : big ? 1.8 : ring ? 1.4 : 2) * inv()).toFixed(3));
       });
       // The hovered / pinned dot is drawn again on a top layer (pointer-events none) instead of moving its element
       // to the front: moving an element under the pointer mid-click makes some browsers drop the click.
       svg.querySelector(".kl-top").innerHTML = [...new Set([st.pp, st.hp].filter(x => x != null))].map(x => {
         const el = svg.querySelector(`.kl-pt[data-i="${x}"]`);
-        return el ? `<circle cx="${el.getAttribute("cx")}" cy="${el.getAttribute("cy")}" r="${(7 * inv()).toFixed(2)}" fill="${el.getAttribute("fill")}" stroke="${INK}" stroke-width="${((x === st.pp ? 2.5 : 1.8) * inv()).toFixed(3)}"/>` : "";
+        return el ? `<circle cx="${el.getAttribute("cx")}" cy="${el.getAttribute("cy")}" r="${(7 * RS * inv()).toFixed(2)}" fill="${el.getAttribute("fill")}" stroke="${XMAS ? HL : INK}" stroke-width="${((x === st.pp ? 2.5 : 1.8) * inv()).toFixed(3)}"/>` : "";
       }).join("");
       // The hovered (or pinned) paper, only while there is one.
       paperBox.classList.toggle("show", pi != null || auSet != null);
@@ -1142,5 +1169,5 @@
     el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
   }
 
-  window.KnowledgeLandscape = { render, flashGap, contours, COLORS };
+  window.KnowledgeLandscape = { render, flashGap, contours, COLORS, setXmas };
 })();
