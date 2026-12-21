@@ -404,9 +404,9 @@
     const gapMarks = gaps.map((g, gi) => {
       const x = clamp01(g.x) * V, y = clamp01(g.y) * V, lab = String(g.label || "Research gap");
       return `<g class="kl-gap" data-g="${gi}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" tabindex="0" role="button" aria-label="${esc("Research gap: " + lab)}">` +
-        `<circle class="ring" r="17" fill="none" stroke="${XMAS ? "#fff" : INK}" stroke-width="2" stroke-dasharray="4 7"/>` +
-        (XMAS ? `<g class="sm" filter="url(#klw${UIDX})">${SNOWMAN}</g>` : `<rect class="dia" x="-7" y="-7" width="14" height="14" transform="rotate(45)" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>`) +
-        `<circle r="20" fill="transparent"/>` +
+        `<circle class="ring" r="${XMAS ? 23 : 17}" fill="none" stroke="${XMAS ? "#fff" : INK}" stroke-width="2" stroke-dasharray="4 7"/>` +
+        (XMAS ? `<g transform="scale(1.45)"><g class="sm" filter="url(#klw${UIDX})">${SNOWMAN}</g></g>` : `<rect class="dia" x="-7" y="-7" width="14" height="14" transform="rotate(45)" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>`) +
+        `<circle r="${XMAS ? 26 : 20}" fill="transparent"/>` +
         `<title>${esc(lab)}</title></g>`;
     }).join("");
     const q = tm.query || {}, qx = clamp01(q.x != null ? q.x : 0.5) * V, qy = clamp01(q.y != null ? q.y : 0.5) * V;
