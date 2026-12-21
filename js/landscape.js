@@ -21,6 +21,15 @@
     GREY = XMAS ? "#5b4330" : "#52514e", UNCL = XMAS ? "#a89c8e" : "#a3a29b";
   const COLORS = XMAS ? ["#b8262f", "#1f7a4a", "#c9962b", "#7a3e5a", "#2f6f73", "#9a5b2c"]
                       : ["#2a78d6", "#eb6834", "#1baf7a", "#7E6BA8", "#C98A3E", "#4C9AA6"];
+  // Christmas markers (owner, 2026-12-21): the query pin becomes a Santa hat (its base ring still marks the
+  // spot), a research gap becomes a snowman (inside the same dashed ring).
+  const HAT = `<path d="M-9,-10 C-8,-20 -2,-27 6,-27 C10,-27 13,-24 12,-20 C9,-23 6,-22 4.5,-18 C3.5,-15 4.5,-12 8,-10 Z" fill="#d42a2a" stroke="#8e1b1b" stroke-width=".8" stroke-linejoin="round"/>` +
+    `<rect x="-10.5" y="-10.5" width="21" height="5.5" rx="2.75" fill="#fff" stroke="#cfc8bd" stroke-width=".8"/><circle cx="12" cy="-19.5" r="3.3" fill="#fff" stroke="#cfc8bd" stroke-width=".8"/>`;
+  const SNOWMAN = `<circle cy="6" r="7.5" fill="#fff" stroke="${INK}" stroke-width="1.4"/><circle cy="-6.5" r="5.5" fill="#fff" stroke="${INK}" stroke-width="1.4"/>` +
+    `<rect x="-5" y="-2.2" width="10" height="2.6" rx="1.2" fill="#b8262f"/><rect x="2" y="-1" width="2.6" height="5" rx="1" fill="#b8262f"/>` +
+    `<rect x="-5.8" y="-12.6" width="11.6" height="1.8" rx=".6" fill="${INK}"/><rect x="-3.8" y="-17.2" width="7.6" height="5" rx=".8" fill="${INK}"/>` +
+    `<circle cx="-1.9" cy="-7.4" r=".85" fill="${INK}"/><circle cx="1.9" cy="-7.4" r=".85" fill="${INK}"/><path d="M0,-5.9 L4.8,-5.1 L0,-4.4 Z" fill="#e8822a"/>` +
+    `<circle cy="4" r=".95" fill="${INK}"/><circle cy="8" r=".95" fill="${INK}"/>`;
   const NAMERS = [["", "Auto (Qwen first)"], ["qwen/qwen3.8-27b", "qwen3.8-27b"], ["openai/gpt-oss-20b", "gpt-oss-20b"], ["openai/gpt-oss-120b", "gpt-oss-120b"]];
   const LEVELS = 6, MAXA = 0.62, N = 200, V = 600;          // V: the map's SVG units (square)
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
@@ -80,6 +89,7 @@
 .kl-gap{cursor:pointer}
 .kl-gap .ring,.kl-gap .dia{transform-box:fill-box;transform-origin:center;transition:transform .15s}
 .kl-gap:hover .dia{transform:rotate(45deg) scale(1.2)}
+.kl-gap .sm{transform-box:fill-box;transform-origin:center;transition:transform .15s}.kl-gap:hover .sm,.kl-gap.on .sm{transform:scale(1.2)}
 .kl-gap.on .ring{animation:klring 1s ease-in-out infinite}
 @keyframes klring{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
 .kl-gap.on .dia{fill:${INK}}
@@ -370,7 +380,7 @@
       const x = clamp01(g.x) * V, y = clamp01(g.y) * V, lab = String(g.label || "Research gap");
       return `<g class="kl-gap" data-g="${gi}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" tabindex="0" role="button" aria-label="${esc("Research gap: " + lab)}">` +
         `<circle class="ring" r="17" fill="none" stroke="${INK}" stroke-width="2" stroke-dasharray="4 7"/>` +
-        `<rect class="dia" x="-7" y="-7" width="14" height="14" transform="rotate(45)" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>` +
+        (XMAS ? `<g class="sm">${SNOWMAN}</g>` : `<rect class="dia" x="-7" y="-7" width="14" height="14" transform="rotate(45)" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>`) +
         `<circle r="20" fill="transparent"/>` +
         `<title>${esc(lab)}</title></g>`;
     }).join("");
@@ -379,8 +389,8 @@
     // Pins stand in a small ring that marks the spot (owner, 2026-12-15: the bare tip read as a dot)
     // (the ring is hollow: a paper dot under a pin stays visible inside it; owner: never hide a paper for a pin)
     const ring = (col, rx, w = 1.8) => `<ellipse class="rg" rx="${rx}" ry="${(rx * 0.42).toFixed(2)}" fill="none" stroke="${col}" stroke-width="${w}"/>`;
-    const star = `<g class="kl-q" transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})">${ring(QRED, 8)}<g class="pinb" transform="scale(1.3)"><path d="${PIN}" fill="${QRED}" stroke="${PAPER}" stroke-width="1.5"/>` +
-      `<circle cy="-18" r="3.6" fill="${PAPER}"/></g><title>your query</title></g>`;
+    const star = `<g class="kl-q" transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})">${ring(QRED, 8)}<g class="pinb" transform="scale(1.3)">` +
+      (XMAS ? HAT : `<path d="${PIN}" fill="${QRED}" stroke="${PAPER}" stroke-width="1.5"/><circle cy="-18" r="3.6" fill="${PAPER}"/>`) + `</g><title>your query</title></g>`;
     const uid = "kl" + Math.random().toString(36).slice(2, 8);
     // ---- admin: author pins + zoom (owner, 2026-12-15) ----
     // Each pin = a principal investigator of the map's relevant papers, at the relevance-weighted mean of their
@@ -481,6 +491,7 @@
       `<div class="kl-row" data-k="${it.key}"${it.kind === "g" ? ` id="gapcard-${it.id}"` : ""} style="--col:${it.col};--tint:${tint(it.col, it.kind === "g" ? 0.1 : 0.12)}">` +
       `<button type="button" aria-expanded="false">` +
       (it.kind === "t" ? `<span class="kl-ring"></span>`
+        : XMAS ? `<svg width="14" height="22" viewBox="-9 -18 18 32" style="flex:0 0 14px">${SNOWMAN}</svg>`
         : `<svg width="14" height="14" viewBox="-7 -7 14 14" style="flex:0 0 14px"><rect x="-4.2" y="-4.2" width="8.4" height="8.4" transform="rotate(45)" fill="${PAPER}" stroke="${INK}" stroke-width="2"/></svg>`) +
       `<span class="nm">${esc(it.kind === "g" ? "Gap: " + it.name : it.name)}</span><span class="chev" aria-hidden="true">expand_more</span></button>` +
       `<div class="kl-body"></div></div>`).join("");
@@ -528,7 +539,7 @@
       })() : "") : "";
     host.innerHTML = `<div class="kl">${toggle}<div class="kl-grid">` +   // no heading: the tab already says it
       `<div class="kl-legend"><div class="den"><b>Knowledge density</b><span class="kl-steps">${swatches}</span><div class="ends"><span>low</span><span>high</span></div></div>` +
-      `<div class="qry"><b style="display:flex;align-items:center;gap:6px"><svg width="13" height="17" viewBox="-11 -28 22 32">${ring(QRED, 8, 1.5)}<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></svg>your query</b>` +
+      `<div class="qry"><b style="display:flex;align-items:center;gap:6px">${XMAS ? `<svg width="17" height="18" viewBox="-12 -29 28 33">${ring(QRED, 8, 1.5)}${HAT}</svg>` : `<svg width="13" height="17" viewBox="-11 -28 22 32">${ring(QRED, 8, 1.5)}<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></svg>`}your query</b>` +
       `<div class="q">${qText ? esc(qText) : "the pin on the map"}</div></div>${actHTML}</div>` +
       `<div class="kl-map"><svg viewBox="-2 -2 ${V + 4} ${V + 4}" role="img" aria-label="Knowledge landscape: ${points.length} papers in ${clusters.length} topics">` +
       `<defs>${[...snowIds].map(([col, id]) => `<radialGradient id="${id}${UIDX}" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fdfdff"/><stop offset=".85" stop-color="${tint(col, 0.45)}"/><stop offset="1" stop-color="${col}"/></radialGradient>`).join("")}<clipPath id="${uid}"><rect x="0" y="0" width="${V}" height="${V}" rx="6"/></clipPath></defs>` +
@@ -859,6 +870,7 @@
         const my = by + h / 2;
         rows += b.it.kind === "t"
           ? `<circle cx="${cx0 + 32}" cy="${my}" r="9" fill="none" stroke="${col}" stroke-width="3.5"/>`
+          : XMAS ? `<g transform="translate(${cx0 + 32} ${my}) scale(1.3)">${SNOWMAN}</g>`
           : `<rect x="${cx0 + 32 - 6.5}" y="${my - 6.5}" width="13" height="13" transform="rotate(45 ${cx0 + 32} ${my})" fill="${PAPER}" stroke="${INK}" stroke-width="3"/>`;
         b.lines.forEach((l, i) => { rows += `<text x="${cx0 + 56}" y="${by + 15 + 23 + i * 30}" font-family="${FONT}" font-size="24" font-weight="500" fill="${INK}">${X(l)}</text>`; });
         by += h + 14;
@@ -870,7 +882,7 @@
       for (let i = 0; i < 7; i++) leg += `<rect x="${cx0 + i * 56}" y="${ly}" width="50" height="24" rx="4" fill="${tint(GREY, (0.05 + (i / 6) * (MAXA - 0.05)).toFixed(3))}" stroke="${RULE}" stroke-width="1"/>`;
       leg += `<text x="${cx0}" y="${ly + 52}" font-family="${FONT}" font-size="24" fill="#6b6a66">low</text><text x="${cx0 + 6 * 56 + 50}" y="${ly + 52}" text-anchor="end" font-family="${FONT}" font-size="24" fill="#6b6a66">high</text>`;
       ly += 124;
-      leg += `<g transform="translate(${cx0 + 14} ${ly + 30}) scale(1.6)">${ring(QRED, 8, 1.5)}<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></g><text x="${cx0 + 46}" y="${ly + 10}" font-family="${FONT}" font-size="24" fill="${INK}">your query</text>`;
+      leg += `<g transform="translate(${cx0 + 14} ${ly + 30}) scale(1.6)">${ring(QRED, 8, 1.5)}${XMAS ? HAT : `<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/>`}</g><text x="${cx0 + 46}" y="${ly + 10}" font-family="${FONT}" font-size="24" fill="${INK}">your query</text>`;
       ly += 66;
       if (showAu && pins.length) {
         leg += `<g transform="translate(${cx0 + 14} ${ly + 34}) scale(1)">${ring(GREY, 9)}<path d="${APIN}" fill="#fff" stroke="${GREY}" stroke-width="2"/><circle cy="-26" r="10.5" fill="${GREY}"/></g><text x="${cx0 + 46}" y="${ly + 17}" font-family="${FONT}" font-size="24" fill="${INK}">expert (Experts ranking)</text>`;
