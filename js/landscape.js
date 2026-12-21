@@ -15,6 +15,12 @@
   const LEVELS = 6, MAXA = 0.62, N = 200, V = 600;          // V: the map's SVG units (square)
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
   const clamp01 = v => Math.max(0, Math.min(1, v));
+  // Christmas look (owner, 2026-12-21): papers as snowballs (still in their topic colour), authors as Christmas
+  // trees. On by itself 24-26 Dec (viewer's local date); ?xmas=1 previews it, ?xmas=0 turns it off.
+  const XMAS = (() => {
+    try { const q = new URLSearchParams(location.search).get("xmas"); if (q === "1" || q === "0") return q === "1"; } catch (_) {}
+    const d = new Date(); return d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 26;
+  })();
 
   function injectCSS() {
     if (document.getElementById("kl-css")) return;
@@ -347,10 +353,14 @@
     }).join("");
     const lines = rings.map(r => `<path d="${pathD(r.pts, r.closed)}" fill="none" stroke="${GREY}" stroke-opacity="${(0.28 + 0.09 * (r.level - 1)).toFixed(2)}" stroke-width="1.5"/>`).join("");
     const outers = Object.keys(outer).map(id => `<path class="kl-outer" data-c="${id}" d="${pathD(outer[id].pts, true)}" fill="none" stroke="${colorOf(+id, known)}" stroke-opacity=".75" stroke-width="2" stroke-dasharray="9 7"/>`).join("");
+    // Snowball: white where the light hits, the topic colour at the rim, so the colour still says the topic.
+    const snowIds = new Map();
+    const snow = col => { if (!snowIds.has(col)) snowIds.set(col, "kls" + snowIds.size); return `url(#${snowIds.get(col)}${UIDX})`; };
+    const UIDX = Math.random().toString(36).slice(2, 7);
     const dots = points.map((p, i) => {
       const op = (0.78 + 0.22 * clamp01(p.score || 0)).toFixed(2);
       const fill = inC[i] != null ? colorOf(home[i] != null ? home[i] : inC[i], known) : mixColour(share[i]);
-      return `<circle class="kl-pt" data-i="${i}" data-c="${home[i] != null ? home[i] : -1}" cx="${(clamp01(p.x) * V).toFixed(1)}" cy="${(clamp01(p.y) * V).toFixed(1)}" r="5" fill="${fill}" fill-opacity="${op}" stroke="${PAPER}" stroke-width="2"><title>${esc(p.title)}</title></circle>`;
+      return `<circle class="kl-pt" data-i="${i}" data-c="${home[i] != null ? home[i] : -1}" cx="${(clamp01(p.x) * V).toFixed(1)}" cy="${(clamp01(p.y) * V).toFixed(1)}" r="5" fill="${XMAS ? snow(fill) : fill}" data-k="${fill}" fill-opacity="${op}" stroke="${XMAS ? fill : PAPER}" stroke-width="${XMAS ? 1.3 : 2}"><title>${esc(p.title)}</title></circle>`;
     }).join("");
     const gapMarks = gaps.map((g, gi) => {
       const x = clamp01(g.x) * V, y = clamp01(g.y) * V, lab = String(g.label || "Research gap");
@@ -387,12 +397,26 @@
       const face = a.photo
         ? `<clipPath id="${uid}a${k}"><circle cy="-26" r="10.5"/></clipPath><image href="${esc(a.photo)}" x="-10.5" y="-36.5" width="21" height="21" clip-path="url(#${uid}a${k})" preserveAspectRatio="xMidYMid slice"/>`
         : `<circle cy="-26" r="10.5" fill="${col}"/><text y="-22.3" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">${esc(initials(a.name))}</text>`;
+      if (XMAS) {
+        const TREE = "M0,-44 L7,-32 L3.5,-32 L11,-21 L6.5,-21 L15,-9 L-15,-9 L-6.5,-21 L-11,-21 L-3.5,-32 L-7,-32 Z";
+        const STAR = "M0,-50.5 L1.6,-47.2 L5.2,-46.8 L2.5,-44.4 L3.2,-40.8 L0,-42.6 L-3.2,-40.8 L-2.5,-44.4 L-5.2,-46.8 L-1.6,-47.2 Z";
+        const bauble = a.photo
+          ? `<clipPath id="${uid}a${k}"><circle cy="-21" r="7.5"/></clipPath><circle cy="-21" r="8.6" fill="${col}"/><image href="${esc(a.photo)}" x="-7.5" y="-28.5" width="15" height="15" clip-path="url(#${uid}a${k})" preserveAspectRatio="xMidYMid slice"/>`
+          : `<circle cy="-21" r="8" fill="${col}" stroke="#fff" stroke-width="1.2"/><text y="-18" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">${esc(initials(a.name))}</text>`;
+        return `<g class="kl-au kl-tree" data-a="${k}" data-t="${t}" transform="${t}" tabindex="0" role="button" aria-label="${esc("Author: " + a.name)}">` +
+          `<line class="lk" x1="0" y1="0" x2="0" y2="0" stroke="${INK}" stroke-width="1" stroke-dasharray="2 2"/>` +
+          `<g class="off">${ring(col, 9)}<g class="pb"><rect x="-2.6" y="-9.5" width="5.2" height="5" fill="#7a4a26"/>` +
+          `<path class="ph" d="${TREE}" fill="#2e7d46" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>` +
+          `<circle cx="-8.5" cy="-12" r="1.7" fill="#e0352b"/><circle cx="9" cy="-13" r="1.7" fill="#f2c14e"/><circle cx="-3" cy="-35" r="1.4" fill="#f2c14e"/><circle cx="3.5" cy="-31.5" r="1.4" fill="#e0352b"/>` +
+          `${bauble}<path d="${STAR}" fill="#f2c14e" stroke="#b8860b" stroke-width=".6"/></g></g>` +
+          `<title>${esc("#" + a.rank + " " + a.name + (a.institution ? " · " + a.institution : "") + " · fit " + a.fit + "%")}</title></g>`;
+      }
       return `<g class="kl-au" data-a="${k}" data-t="${t}" transform="${t}" tabindex="0" role="button" aria-label="${esc("Author: " + a.name)}">` +
         `<line class="lk" x1="0" y1="0" x2="0" y2="0" stroke="${INK}" stroke-width="1" stroke-dasharray="2 2"/>` +
         `<g class="off">${ring(col, 9)}<g class="pb"><path class="ph" d="${APIN}" fill="#fff" stroke="${col}" stroke-width="2"/>${face}</g></g>` +
         `<title>${esc("#" + a.rank + " " + a.name + (a.institution ? " · " + a.institution : "") + " · fit " + a.fit + "%")}</title></g>`;
     }).join("");
-    const auLabel = pins.length ? `Show authors' pins (${pins.length})` : expertsRun ? "Authors' pins: no expert on this map" : "Show authors' pins (finds the experts first)";
+    const auLabel = pins.length ? (XMAS ? `Show authors as Christmas trees (${pins.length})` : `Show authors' pins (${pins.length})`) : expertsRun ? "Authors' pins: no expert on this map" : "Show authors' pins (finds the experts first)";
     const MDX = typeof opts.paperDetails === "function";   // literature .md export (needs the papers' details)
     // Tools (owner, 2026-12-16): the tick box and downloads sit in the legend row, right of "your query"; the zoom
     // buttons stay on the map.
@@ -503,7 +527,7 @@
       `<div class="qry"><b style="display:flex;align-items:center;gap:6px"><svg width="13" height="17" viewBox="-11 -28 22 32">${ring(QRED, 8, 1.5)}<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></svg>your query</b>` +
       `<div class="q">${qText ? esc(qText) : "the pin on the map"}</div></div>${actHTML}</div>` +
       `<div class="kl-map"><svg viewBox="-2 -2 ${V + 4} ${V + 4}" role="img" aria-label="Knowledge landscape: ${points.length} papers in ${clusters.length} topics">` +
-      `<defs><clipPath id="${uid}"><rect x="0" y="0" width="${V}" height="${V}" rx="6"/></clipPath></defs>` +
+      `<defs>${[...snowIds].map(([col, id]) => `<radialGradient id="${id}${UIDX}" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fdfdff"/><stop offset=".85" stop-color="${tint(col, 0.45)}"/><stop offset="1" stop-color="${col}"/></radialGradient>`).join("")}<clipPath id="${uid}"><rect x="0" y="0" width="${V}" height="${V}" rx="6"/></clipPath></defs>` +
       `<g clip-path="url(#${uid})"><rect class="kl-bg" width="${V}" height="${V}" fill="${PAPER}"/>` +
       (grid ? `<image href="${fieldURL(f)}" x="0" y="0" width="${V}" height="${V}" preserveAspectRatio="none" pointer-events="none"/>` : "") +
       `<g stroke="${RULE}" stroke-width="1" pointer-events="none">${gridLines}</g>` +
@@ -619,8 +643,8 @@
         const au = auSet && auSet.has(i);
         if (auSet && !au && !big) el.style.opacity = "0.15";
         el.setAttribute("r", ((big ? 7 : ring || au ? 6 : 5) * inv()).toFixed(2));
-        el.setAttribute("stroke", big || ring || au ? INK : PAPER);
-        el.setAttribute("stroke-width", ((i === st.pp ? 2.5 : big ? 1.8 : ring ? 1.4 : 2) * inv()).toFixed(3));
+        el.setAttribute("stroke", big || ring || au ? INK : XMAS ? el.dataset.k : PAPER);   // snowball: rim in the topic colour
+        el.setAttribute("stroke-width", ((i === st.pp ? 2.5 : big ? 1.8 : ring ? 1.4 : XMAS ? 1.3 : 2) * inv()).toFixed(3));
       });
       // The hovered / pinned dot is drawn again on a top layer (pointer-events none) instead of moving its element
       // to the front: moving an element under the pointer mid-click makes some browsers drop the click.
