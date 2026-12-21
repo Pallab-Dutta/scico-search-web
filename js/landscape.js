@@ -9,18 +9,22 @@
    window.KnowledgeLandscape.render(host, tm, {lookup(point) -> paper|null, onGap(i)}) */
 (function () {
   const QRED = "#e0352b";   // the query pin: location-pin red (owner, 2026-12-15)
-  const PAPER = "#fbf7ef", RULE = "#e3e2de", INK = "#0b0b0b", GREY = "#52514e", UNCL = "#a3a29b";
-  const COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#7E6BA8", "#C98A3E", "#4C9AA6"];
-  const NAMERS = [["", "Auto (Qwen first)"], ["qwen/qwen3.8-27b", "qwen3.8-27b"], ["openai/gpt-oss-20b", "gpt-oss-20b"], ["openai/gpt-oss-120b", "gpt-oss-120b"]];
-  const LEVELS = 6, MAXA = 0.62, N = 200, V = 600;          // V: the map's SVG units (square)
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
-  const clamp01 = v => Math.max(0, Math.min(1, v));
   // Christmas look (owner, 2026-12-21): papers as snowballs (still in their topic colour), authors as Christmas
   // trees. On by itself 24-26 Dec (viewer's local date); ?xmas=1 previews it, ?xmas=0 turns it off.
   const XMAS = (() => {
     try { const q = new URLSearchParams(location.search).get("xmas"); if (q === "1" || q === "0") return q === "1"; } catch (_) {}
     const d = new Date(); return d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 26;
   })();
+  // Christmas palette (owner, 2026-12-21: "earthy, more like Christmas"): snow paper, the density hills in warm
+  // earth brown, topics in cranberry, pine, gold, plum, spruce and cinnamon.
+  const PAPER = XMAS ? "#fbfaf6" : "#fbf7ef", RULE = XMAS ? "#e4ddd2" : "#e3e2de", INK = "#0b0b0b",
+    GREY = XMAS ? "#5b4330" : "#52514e", UNCL = XMAS ? "#a89c8e" : "#a3a29b";
+  const COLORS = XMAS ? ["#b8262f", "#1f7a4a", "#c9962b", "#7a3e5a", "#2f6f73", "#9a5b2c"]
+                      : ["#2a78d6", "#eb6834", "#1baf7a", "#7E6BA8", "#C98A3E", "#4C9AA6"];
+  const NAMERS = [["", "Auto (Qwen first)"], ["qwen/qwen3.8-27b", "qwen3.8-27b"], ["openai/gpt-oss-20b", "gpt-oss-20b"], ["openai/gpt-oss-120b", "gpt-oss-120b"]];
+  const LEVELS = 6, MAXA = 0.62, N = 200, V = 600;          // V: the map's SVG units (square)
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+  const clamp01 = v => Math.max(0, Math.min(1, v));
 
   function injectCSS() {
     if (document.getElementById("kl-css")) return;
@@ -174,7 +178,7 @@
     const cv = document.createElement("canvas");
     cv.width = S; cv.height = S;
     const cx = cv.getContext("2d"), img = cx.createImageData(S, S), d = img.data;
-    const P = [251, 247, 239], Gc = [82, 81, 78];
+    const hx = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)), P = hx(PAPER), Gc = hx(GREY);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const a = clamp01(f((vx + (x / (S - 1)) * vw) / V, (vy + (y / (S - 1)) * vw) / V)) * MAXA, i = (y * S + x) * 4;
       d[i] = P[0] + (Gc[0] - P[0]) * a; d[i + 1] = P[1] + (Gc[1] - P[1]) * a; d[i + 2] = P[2] + (Gc[2] - P[2]) * a; d[i + 3] = 255;
@@ -387,7 +391,7 @@
     const expertsRun = typeof opts.expertsRun === "function" ? opts.expertsRun() : !!opts.expertsRun;
     let showAu = false;
     if (AUON) { try { showAu = localStorage.getItem("eratost_kl_authors") === "1"; } catch (_) {} }
-    const AUC = ["#3b5b92", "#8a4f7d", "#2f7d6d", "#a0612b", "#5d6b2f", "#7a3b3b", "#4b4f9e", "#2e6f8e"];
+    const AUC = XMAS ? ["#b8262f", "#c9962b", "#7a3e5a", "#2f6f73", "#9a5b2c", "#1f5f8b", "#a8324f", "#6b7d2a"] : ["#3b5b92", "#8a4f7d", "#2f7d6d", "#a0612b", "#5d6b2f", "#7a3b3b", "#4b4f9e", "#2e6f8e"];
     const initials = n => String(n || "?").split(/[\s.-]+/).filter(Boolean).map(w => w[0]).filter(ch => /\p{L}/u.test(ch)).slice(0, 1)
       .concat(String(n || "").split(/\s+/).filter(Boolean).slice(-1).map(w => w[0] || "")).join("").toUpperCase().slice(0, 2) || "?";
     const hashCol = str => { let h = 0; for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return AUC[h % AUC.length]; };
