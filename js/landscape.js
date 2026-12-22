@@ -15,6 +15,12 @@
   // lines and topic edges as strings of warm-white bulbs, authors as glowing Christmas trees (no name bauble for
   // now; the name is on hover and click), the query as a Santa hat, research gaps as snowmen.
   const XQ = (() => { try { const q = new URLSearchParams(location.search).get("xmas"); return q === "1" || q === "0" ? q === "1" : null; } catch (_) { return null; } })();
+  // Temporary (owner, 2026-12-22): users can turn it off with the "Christmas look" tick box (remembered in
+  // this browser), and it ends by itself on 27 Dec 2026, local time (?xmas=1 still previews it after that).
+  const XMAS_END = new Date(2026, 11, 27);
+  const xmasSeason = () => new Date() < XMAS_END;
+  const xmasOff = () => { try { return localStorage.getItem("eratost_xmas_off") === "1"; } catch (_) { return false; } };
+  let XSITE = false;                                       // the site switch says this user gets the Christmas map
   let XMAS = XQ === true;
   const INK = "#0b0b0b", NIGHT = "#05070c", BULB = "#ffe9b8", WIRE = "#3a2e1c", HL = "#ffd27a";
   let PAPER, RULE, GREY, UNCL, COLORS;
@@ -28,7 +34,8 @@
   }
   palette();
   function setXmas(on) {                                   // call before render(); a ?xmas= override wins
-    const v = XQ != null ? XQ : !!on;
+    XSITE = !!on;
+    const v = XQ != null ? XQ : XSITE && xmasSeason() && !xmasOff();
     if (v === XMAS) return;
     XMAS = v; palette();
     const s = document.getElementById("kl-css"); if (s) s.remove();   // re-injected in the new colours
@@ -457,7 +464,9 @@
     const MDX = typeof opts.paperDetails === "function";   // literature .md export (needs the papers' details)
     // Tools (owner, 2026-12-16): the tick box and downloads sit in the legend row, right of "your query"; the zoom
     // buttons stay on the map.
-    const actHTML = AUON || MDX || HD ? `<div class="act">` +
+    const XTOG = XQ == null && XSITE && xmasSeason();       // the user's own on/off for the Christmas look
+    const actHTML = AUON || MDX || HD || XTOG ? `<div class="act">` +
+      (XTOG ? `<label title="The Christmas look of the map, until 26 December. Untick for the usual map (remembered in this browser)."><input type="checkbox" class="kl-xmaschk"${XMAS ? " checked" : ""}> <span>Christmas look</span></label>` : "") +
       (AUON ? `<label title="The Experts tab's ranked authors, each placed at the mean position of their papers in this search and of their relevant lab papers (placed among their 5 nearest search papers)"><input type="checkbox" class="kl-auchk"${showAu && pins.length ? " checked" : ""}${expertsRun && !pins.length ? " disabled" : ""}> <span>${auLabel}</span></label>` : "") +
       (MDX ? `<button type="button" class="kl-hd kl-md" title="Download the map as a Markdown literature survey: topics > sub-areas > papers (authors, venue, link, citations, relevance, results, abstract), then the research gaps. Made to hand to another AI session.">Literature .md ⤓</button>` : "") +
       (HD ? `<button type="button" class="kl-hd" title="Save this view as a high-resolution PNG, with the topic and gap blocks beside it (what you see: zoom, pins, highlight)">HD image ⤓</button>` : "") +
@@ -1039,6 +1048,12 @@
       e.stopPropagation(); hdBtn.disabled = true; const t = hdBtn.textContent; hdBtn.textContent = "Rendering…";
       try { await exportPNG(2); } catch (err) { alert("Could not save the image: " + (err.message || err)); }
       hdBtn.disabled = false; hdBtn.textContent = t;
+    });
+    const xChk = root.querySelector(".kl-xmaschk");
+    if (xChk) xChk.addEventListener("change", () => {
+      try { localStorage.setItem("eratost_xmas_off", xChk.checked ? "0" : "1"); } catch (_) {}
+      setXmas(XSITE);
+      render(host, tm, Object.assign({}, opts, { mode }));
     });
     const auChk = root.querySelector(".kl-auchk");
     if (auChk) auChk.addEventListener("change", async () => {
