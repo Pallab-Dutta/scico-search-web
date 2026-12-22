@@ -22,7 +22,7 @@
 <meta name="twitter:description" content="Eratost literature report">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cutive+Mono&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cutive+Mono&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Source+Sans+3:wght@400;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0&display=swap" rel="stylesheet">
 <style>
 /* Same structure and type as Benjamin's pricing page; same palette as the Eratosthenes homepage. */
 :root{
@@ -213,6 +213,7 @@ section{padding:5rem 1.5rem;max-width:1100px;margin:0 auto;scroll-margin-top:76p
 .rp .cand .near{font-family:var(--font-prose);font-weight:400;font-size:.85rem;color:var(--slate);margin-top:.35rem}
 .rp .tag{display:inline-block;font-family:var(--font-sans);font-size:.72rem;border-radius:999px;padding:0 .5rem;margin-left:.35rem;background:var(--slate-soft);vertical-align:2px}
 .rp .tag.hot{background:var(--red-soft);color:var(--accent-dark)}
+#kl{font-family:'Source Sans 3',system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:400;margin-top:.4rem}  /* the map reads as in the app */
 .rp .mapbox{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1rem;overflow:hidden}
 .rp .legend{display:flex;flex-wrap:wrap;gap:1.2rem;font-family:var(--font-prose);font-weight:400;font-size:.9rem;margin:.2rem 0 .8rem;color:var(--muted)}
 .rp .legend i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:.35rem}
@@ -285,8 +286,7 @@ section{padding:5rem 1.5rem;max-width:1100px;margin:0 auto;scroll-margin-top:76p
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="js/supabaseClient.js?v=20261106a"></script>
 <script src="js/waitlist.js?v=20261105b"></script>
-<script src="js/drone.js?v=20261104j"></script>
-<script src="js/disconnectivity.js?v=20261105b"></script>
+<script src="js/landscape.js?v=20261222c"></script>
 <script>
 (function(){
   var L = window.EratostLoader;
@@ -323,8 +323,8 @@ section{padding:5rem 1.5rem;max-width:1100px;margin:0 auto;scroll-margin-top:76p
         '</div></div>';
       });
     });
-    var nMap = d.graph && d.graph.papers ? d.graph.papers.length : 0;
     var tm = d.topic_map && d.topic_map.points && d.topic_map.points.length ? d.topic_map : null;
+    var nMap = tm ? tm.points.length : 0;
     rp.innerHTML =
       '<div class="top"><div>' +
       '<div class="kicker">Eratost literature report</div>' +
@@ -333,89 +333,34 @@ section{padding:5rem 1.5rem;max-width:1100px;margin:0 auto;scroll-margin-top:76p
         (r.submitted ? ' · submitted ' + esc(fmtDate(r.submitted)) : '') + '</div>' +
       '<p class="intro">We read the related-work section of this paper and ran Eratost, our literature search, on each of its ' + esc(r.n_paragraphs || '') + ' paragraphs. ' +
         'Below are <b>' + cands.length + ' papers</b> close to what those paragraphs discuss that the reference list does not include. You may know some of them and have left them out on purpose; we hope a few are useful.' +
-        (nMap ? ' Further down, a 3D map shows where your paper sits among the ' + nMap + ' papers around it, and where the open gaps are.' : '') + '</p>' +
-      '</div>' + (tm ? '<div class="tmap"><div id="tmap"></div><div class="cap">The topic map of the papers around yours: papers on similar subjects sit close; shading shows how crowded each area is. ' +
-        '<b style="color:#ba5757">Red</b>: your paper. <b style="color:#9c6b00">Gold</b>: the suggested papers (click a number). G: open research gaps.</div></div>' : '') +
-      '</div>' +
+        (nMap ? ' Further down, the Knowledge Landscape shows where your paper sits among the ' + nMap + ' papers around it, and where the open gaps are.' : '') + '</p>' +
+      '</div></div>' +
       '<h2>Related work you may find useful</h2>' +
-      '<p class="sub">Each is matched to the paragraph it is closest to, with one sentence on why, written only from the two abstracts. The numbers match the gold markers on the map.</p>' +
+      '<p class="sub">Each is matched to the paragraph it is closest to, with one sentence on why, written only from the two abstracts.</p>' +
       list +
       (nMap ?
         '<h2>Where your paper sits</h2>' +
-        '<p class="sub">The research-gap map of the ' + nMap + ' papers Eratost found around your related-work section. Drag to rotate; switch to "Disconnectivity" for the same tree drawn flat.</p>' +
-        '<div class="legend"><span><i style="border:2.5px solid #ba5757"></i>your paper</span><span><i style="background:#f2c94c;border:1px solid #9c6b00"></i>suggested papers (numbered)</span><span><i style="background:#f2c94c;border:2px solid #d64545"></i>G = research gap</span></div>' +
-        '<div class="mapbox"><div id="dg"></div></div>' +
-        '<h2>How to read the gap graph</h2>' +
-        '<div class="how">' +
-          '<div><b>Dots are papers</b>Your paper is ringed in red and labelled. The papers listed above are ringed in gold with their number. Hover any dot for its title and details; click to keep it highlighted.</div>' +
-          '<div><b>Height is how sparse a region is</b>The vertical axis is a free energy, minus the log of how densely papers sit around that point. Well-studied topics are deep wells near the floor; thinly covered ground is high.</div>' +
-          '<div><b>Posts are topics, joins are barriers</b>Each vertical post stands in a topic basin, at its most central paper. Two posts join at the lowest pass between their basins: the higher that join, the more separate the two literatures.</div>' +
-          '<div><b>Gold G-nodes are research gaps</b>Found on the topic map as empty ground between two crowded topics. Hover one to see which two papers a new paper placed there would bring closest together, and how much the barrier between them would fall.</div>' +
-          '<div><b>Floor and terrain</b>The floor is the topic map seen from above: papers about similar things sit close, and colour shows how crowded each area is. The translucent terrain over it is the same landscape in 3D; the opacity slider makes it lighter.</div>' +
-          '<div><b>What it covers</b>The map is built from the papers Eratost found around your related-work section, not the whole field. Positions come from title embeddings, so read neighbourhoods, not exact distances.</div>' +
-        '</div>' : '') +
-      '<div class="cta"><h2>Find the gaps around your next idea</h2><p>Describe an idea and Eratost finds the prior work and maps where the field is still open. Search and topic maps are free.</p>' +
+        '<p class="sub">The Knowledge Landscape of the ' + nMap + ' papers Eratost found around your related-work section, as in the app. ' +
+        'Papers on similar subjects sit close and darker ground is more crowded; the pin is your paper. Hover a topic or a gap to see its papers, click to keep it, and zoom with the buttons or by scrolling on the map.</p>' +
+        '<div id="kl"></div>' : '') +
+      '<div class="cta"><h2>Find the gaps around your next idea</h2><p>Describe an idea and Eratost finds the prior work and maps where the field is still open. Search and the Knowledge Landscape are free.</p>' +
         '<div class="row"><button class="btn btn--primary btn--lg js-open">Try Eratost free</button><button class="btn btn--ghost btn--lg js-wait">Join the early-access list</button></div></div>' +
       '<p class="fine">This page is private to people with its link and is removed on ' + esc(fmtDate(d.expires_at)) + '. ' +
         'Made by Eratost, part of SciCoagent, from public arXiv and OpenAlex data. If you would rather not hear from us, reply to the email or write to <a href="mailto:contact@scicoagent.com" style="text-decoration:underline">contact@scicoagent.com</a> and we will not contact you again.</p>';
 
-    if (tm) drawTopicMap(document.getElementById('tmap'), tm, r.title, marks);
+    if (nMap && window.KnowledgeLandscape) {
+      // paper details for the map's hover cards and lists: the suggested papers and the reader's own paper
+      var key = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }, byT = {};
+      cands.forEach(function(c){ byT[key(c.title)] = { title: c.title, link: c.link, year: c.year, authors: (c.authors || []).join(', '), publisher: c.venue }; });
+      byT[key(r.title)] = { title: r.title, link: 'https://arxiv.org/abs/' + r.arxiv_id, year: String(r.submitted || '').slice(0, 4),
+                            authors: (r.authors || []).join(', '), publisher: 'arXiv' };
+      try {
+        window.KnowledgeLandscape.render(document.getElementById('kl'), tm, { lookup: function(p){ return byT[key(p && p.title)] || null; },
+          queryLabel: 'your paper', queryText: r.title, zoom: true });
+      } catch (err) { console.error(err); document.getElementById('kl').textContent = 'The map could not be drawn on this device.'; }
+    }
     rp.querySelectorAll('.js-open').forEach(function(b){ b.addEventListener('click', openApp); });
     rp.querySelectorAll('.js-wait').forEach(function(b){ b.addEventListener('click', function(){ window.EratostWaitlist.open({ plan: 'pro', page: 'report' }); }); });
-    if (nMap) {
-      var session = { disconnectivity: d.graph, disconnectivity_res: { map2d: d.graph }, topic_map: d.topic_map };
-      window.dgEnsureRes = function(){ return Promise.resolve(); };
-      window.renderDisconnectivity(session, document.getElementById('dg'), { admin: false, mode: '3d', focus: r.title, marks: marks });
-    }
-  }
-
-  // The 2D topic map: density floor (one smooth image), contours, every paper, the gaps, the reader's
-  // paper (red) and the suggested papers (gold, numbered as in the list; click to jump to it).
-  function drawTopicMap(el, tm, ownTitle, marks){
-    var W = 600, H = 430, key = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
-    var X = function(x){ return 8 + x * (W - 16); }, Y = function(y){ return 8 + y * (H - 16); };
-    var g = tm.grid || [], G = g.length, out = '';
-    var col = function(t){ t = Math.max(0, Math.min(1, t)); var A = [251,250,248], B = [132,151,176], C = [186,87,87];
-      var a = t < .5 ? A : B, b = t < .5 ? B : C, f = t < .5 ? t / .5 : (t - .5) / .5; return [0,1,2].map(function(i){ return Math.round(a[i] + (b[i] - a[i]) * f); }); };
-    if (G > 1) {
-      var cv = document.createElement('canvas'); cv.width = G; cv.height = G;
-      var cx = cv.getContext('2d'), im = cx.createImageData(G, G);
-      for (var r = 0; r < G; r++) for (var c = 0; c < G; c++) {
-        var v = Math.max(0, Math.min(1, +g[r][c] || 0)), k = col(v), o = (r * G + c) * 4;
-        im.data[o] = k[0]; im.data[o+1] = k[1]; im.data[o+2] = k[2]; im.data[o+3] = Math.round(200 * Math.max(0, Math.min(1, (v - .02) / .08)));
-      }
-      cx.putImageData(im, 0, 0);
-      var h = 0.5 / (G - 1);
-      out += '<image href="' + cv.toDataURL() + '" x="' + X(-h) + '" y="' + Y(-h) + '" width="' + (X(1 + h) - X(-h)) + '" height="' + (Y(1 + h) - Y(-h)) + '" preserveAspectRatio="none"/>';
-      var segs = '', lv = [.15,.3,.45,.6,.75,.9], s1 = 1 / (G - 1);         // contour lines (marching squares)
-      for (var r2 = 0; r2 < G - 1; r2++) for (var c2 = 0; c2 < G - 1; c2++) {
-        var q = [g[r2][c2], g[r2][c2+1], g[r2+1][c2+1], g[r2+1][c2]], P4 = [[c2,r2],[c2+1,r2],[c2+1,r2+1],[c2,r2+1]];
-        lv.forEach(function(L){
-          var ps = [];
-          for (var e = 0; e < 4; e++) { var a = e, b = (e + 1) % 4;
-            if ((q[a] < L) !== (q[b] < L)) { var t = (L - q[a]) / (q[b] - q[a]); ps.push([(P4[a][0] + t * (P4[b][0] - P4[a][0])) * s1, (P4[a][1] + t * (P4[b][1] - P4[a][1])) * s1]); } }
-          for (var j = 0; j + 1 < ps.length; j += 2) segs += 'M' + X(ps[j][0]).toFixed(1) + ' ' + Y(ps[j][1]).toFixed(1) + 'L' + X(ps[j+1][0]).toFixed(1) + ' ' + Y(ps[j+1][1]).toFixed(1);
-        });
-      }
-      out += '<path d="' + segs + '" fill="none" stroke="#55626a" stroke-opacity=".45" stroke-width=".7"/>';
-    }
-    var pts = tm.points || [], by = {};
-    pts.forEach(function(p){ by[key(p.title)] = p;
-      out += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="2.6" fill="#6e7a82" fill-opacity=".8"><title>' + esc(p.title) + '</title></circle>'; });
-    (tm.gaps || []).forEach(function(gp, i){
-      out += '<g><circle cx="' + X(gp.x) + '" cy="' + Y(gp.y) + '" r="9.5" fill="#f2c94c" stroke="#ba5757" stroke-width="1.6"/>' +
-        '<text x="' + X(gp.x) + '" y="' + (Y(gp.y) + 3.2) + '" text-anchor="middle" font-size="8.5" font-weight="700" fill="#5a3d00">G' + (i + 1) + '</text><title>' + esc(gp.label || 'Research gap') + '</title></g>'; });
-    marks.forEach(function(m){ var p = by[key(m.title)]; if (!p) return;
-      out += '<g class="mk" data-n="' + m.n + '"><circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="8.5" fill="#f2c94c" stroke="#9c6b00" stroke-width="1.3"/>' +
-        '<text x="' + X(p.x) + '" y="' + (Y(p.y) + 3.4) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#5a3d00">' + m.n + '</text><title>' + esc(m.title) + '</title></g>'; });
-    var me = by[key(ownTitle)];
-    if (me) {
-      var mx = X(me.x), my = Y(me.y), right = me.x < .7;
-      out += '<circle cx="' + mx + '" cy="' + my + '" r="5.5" fill="#ba5757" stroke="#fff" stroke-width="1.3"/><circle cx="' + mx + '" cy="' + my + '" r="11" fill="none" stroke="#ba5757" stroke-width="2.2"/>' +
-        '<g transform="translate(' + (right ? mx + 15 : mx - 95) + ' ' + (my - 22) + ')"><rect width="80" height="19" rx="9.5" fill="#ba5757"/><text x="40" y="13" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Your paper</text></g>';
-    }
-    el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Topic map with your paper and the suggested papers" style="font-family:system-ui,sans-serif">' + out + '</svg>';
-    el.querySelectorAll('.mk').forEach(function(m){ m.addEventListener('click', function(){ location.hash = 'cand-' + m.dataset.n; }); });
   }
 
   function fail(msg){ rp.innerHTML = '<div class="state">' + msg + '</div>'; }

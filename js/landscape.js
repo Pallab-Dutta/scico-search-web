@@ -292,6 +292,7 @@
 
   function render(host, tm, opts) {
     opts = opts || {};
+    const QLAB = esc(opts.queryLabel || "your query");      // the report page says "your paper"
     injectCSS();
     // Developer toggle: "new" = topics by contour + sub-areas as the topic's smaller hills (backend subareas);
     // "old" = the Topic Map's own mechanism (topic = nearest density peak; sub-areas = the backend's core /
@@ -422,7 +423,7 @@
     // (the ring is hollow: a paper dot under a pin stays visible inside it; owner: never hide a paper for a pin)
     const ring = (col, rx, w = 1.8) => `<ellipse class="rg" rx="${rx}" ry="${(rx * 0.42).toFixed(2)}" fill="none" stroke="${col}" stroke-width="${w}"/>`;
     const star = `<g class="kl-q" transform="translate(${qx.toFixed(1)} ${qy.toFixed(1)})">${ring(QRED, 8)}<g class="pinb" transform="scale(1.3)"${XMAS ? ` filter="url(#klw${UIDX})"` : ""}>` +
-      (XMAS ? HAT : `<path d="${PIN}" fill="${QRED}" stroke="${PAPER}" stroke-width="1.5"/><circle cy="-18" r="3.6" fill="${PAPER}"/>`) + `</g><title>your query</title></g>`;
+      (XMAS ? HAT : `<path d="${PIN}" fill="${QRED}" stroke="${PAPER}" stroke-width="1.5"/><circle cy="-18" r="3.6" fill="${PAPER}"/>`) + `</g><title>${QLAB}</title></g>`;
     const uid = "kl" + Math.random().toString(36).slice(2, 8);
     // ---- admin: author pins + zoom (owner, 2026-12-15) ----
     // Each pin = a principal investigator of the map's relevant papers, at the relevance-weighted mean of their
@@ -571,7 +572,7 @@
       })() : "") : "";
     host.innerHTML = `<div class="kl">${toggle}<div class="kl-grid">` +   // no heading: the tab already says it
       `<div class="kl-legend"><div class="den"><b>Knowledge density</b><span class="kl-steps">${swatches}</span><div class="ends"><span>low</span><span>high</span></div></div>` +
-      `<div class="qry"><b style="display:flex;align-items:center;gap:6px">${XMAS ? `<svg width="17" height="18" viewBox="-12 -29 28 33">${ring(QRED, 8, 1.5)}${HAT}</svg>` : `<svg width="13" height="17" viewBox="-11 -28 22 32">${ring(QRED, 8, 1.5)}<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></svg>`}your query</b>` +
+      `<div class="qry"><b style="display:flex;align-items:center;gap:6px">${XMAS ? `<svg width="17" height="18" viewBox="-12 -29 28 33">${ring(QRED, 8, 1.5)}${HAT}</svg>` : `<svg width="13" height="17" viewBox="-11 -28 22 32">${ring(QRED, 8, 1.5)}<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/></svg>`}${QLAB}</b>` +
       `<div class="q">${qText ? esc(qText) : "the pin on the map"}</div></div>${actHTML}</div>` +
       `<div class="kl-map"><svg viewBox="-2 -2 ${V + 4} ${V + 4}" role="img" aria-label="Knowledge landscape: ${points.length} papers in ${clusters.length} topics">` +
       `<defs><clipPath id="${uid}"><rect x="0" y="0" width="${V}" height="${V}" rx="6"/></clipPath>` +
@@ -918,7 +919,7 @@
       for (let i = 0; i < 7; i++) leg += `<rect x="${cx0 + i * 56}" y="${ly}" width="50" height="24" rx="4" fill="${tint(GREY, (0.05 + (i / 6) * (MAXA - 0.05)).toFixed(3))}" stroke="${RULE}" stroke-width="1"/>`;
       leg += `<text x="${cx0}" y="${ly + 52}" font-family="${FONT}" font-size="24" fill="#6b6a66">low</text><text x="${cx0 + 6 * 56 + 50}" y="${ly + 52}" text-anchor="end" font-family="${FONT}" font-size="24" fill="#6b6a66">high</text>`;
       ly += 124;
-      leg += `<g transform="translate(${cx0 + 14} ${ly + 30}) scale(1.6)">${ring(QRED, 8, 1.5)}${XMAS ? HAT : `<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/>`}</g><text x="${cx0 + 46}" y="${ly + 10}" font-family="${FONT}" font-size="24" fill="${INK}">your query</text>`;
+      leg += `<g transform="translate(${cx0 + 14} ${ly + 30}) scale(1.6)">${ring(QRED, 8, 1.5)}${XMAS ? HAT : `<path d="${PIN}" fill="${QRED}"/><circle cy="-18" r="3.6" fill="${PAPER}"/>`}</g><text x="${cx0 + 46}" y="${ly + 10}" font-family="${FONT}" font-size="24" fill="${INK}">${QLAB}</text>`;
       ly += 66;
       if (showAu && pins.length) {
         leg += `<g transform="translate(${cx0 + 14} ${ly + 34}) scale(1)">${ring(GREY, 9)}<path d="${APIN}" fill="#fff" stroke="${GREY}" stroke-width="2"/><circle cy="-26" r="10.5" fill="${GREY}"/></g><text x="${cx0 + 46}" y="${ly + 17}" font-family="${FONT}" font-size="24" fill="${INK}">expert (Experts ranking)</text>`;
