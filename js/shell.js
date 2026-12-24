@@ -54,7 +54,9 @@
     activeSession: null,
     _stars: 0,
 
-    async init(activeSessionId) {
+    // opts.guest: the page may run without an account (the free guest map): no redirect, a sign-in prompt instead.
+    async init(activeSessionId, opts) {
+      opts = opts || {};
       Shell.activeSession = activeSessionId || null;
       const host = document.getElementById("sidebar");
       if (!host) return;
@@ -80,7 +82,12 @@
 
       // Auth guard + profile fill.
       window.SciCoAuth.onChange((user) => {
-        if (!user) { location.href = "index.html"; return; }
+        if (!user) {
+          if (opts.guest) { Shell.guestMode(); return; }
+          location.href = "index.html"; return;
+        }
+        document.body.classList.remove("sb-guest");
+        if (Shell.claimGuest()) return;
         const md = user.user_metadata || {};
         const name = md.full_name || md.name || (user.email || "").split("@")[0];
         document.getElementById("sbName").textContent = name;
@@ -91,6 +98,35 @@
         else av.textContent = (name || user.email || "?").trim().charAt(0).toUpperCase() || "?";
         Shell.loadSessions();
       });
+    },
+
+    // A signed-in user with a free guest map in this browser: save it to the account, then open it there.
+    // Returns true when the page is about to change.
+    claimGuest() {
+      const api = window.SciCoAPI, g = api && api.guest && api.guest.get();
+      if (!g || !g.token) return false;
+      if (!g.sid) { api.guest.clear(); return false; }   // the free search never finished
+      if (Shell._claiming) return true;
+      Shell._claiming = true;
+      api.setGuest(false);
+      api.claimGuest(g).then(r => {
+        api.guest.clear();
+        if (r && r.ok) location.replace("results.html?session=" + encodeURIComponent(g.sid) + "&saved=1");
+        else { Shell._claiming = false; if (/[?&]guest=1/.test(location.search)) location.replace("search.html"); }
+      }).catch(() => { Shell._claiming = false; api.guest.clear(); });
+      return true;
+    },
+
+    // Signed out on a guest page: the sidebar invites sign-in in place of the profile and history.
+    guestMode() {
+      document.body.classList.add("sb-guest");
+      const prof = document.querySelector(".sb-profile");
+      if (prof) prof.outerHTML = `<div class="sb-guestbox"><b>Your free map</b><span>Sign in to save it, see the authors and run more searches. It's free.</span>` +
+        `<button class="sb-newbtn js-signin" type="button"><span class="mi">login</span> Sign in to save</button></div>`;
+      ["sbLogout"].forEach(id => { const el = document.getElementById(id); if (el) el.remove(); });
+      document.querySelectorAll(".sb-rate, .sb-hist, .sb-rule").forEach(el => el.remove());
+      const nb = document.querySelector(".sb-newbtn:not(.js-signin)");
+      if (nb) { nb.removeAttribute("onclick"); nb.classList.add("js-signin"); }
     },
 
     // Star rating, as in Benjamin: pick stars, optionally add a comment, submit.

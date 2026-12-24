@@ -107,3 +107,16 @@ body.sb-collapsed .sb-expand{display:inline-flex}
 @keyframes fade{from{opacity:.35}to{opacity:1}}
 
 @media(max-width:820px){.sidebar{position:fixed;z-index:45;box-shadow:0 0 0 100vmax rgba(0,0,0,.25)}}
+
+/* Guest (the free map, no account): a sign-in box in place of the profile; a banner on the results page */
+.sb-guestbox{display:flex;flex-direction:column;gap:8px;padding:14px;margin:6px 0 10px;border-radius:14px;
+  background:rgba(186,87,87,.07);border:1px solid rgba(186,87,87,.25);font-size:.85rem;line-height:1.4;color:var(--fg2,#5f564c)}
+.sb-guestbox b{font-size:.95rem;color:var(--fg,#2c2824)}
+.sb-guestbox .sb-newbtn{margin:4px 0 0}
+.guest-banner{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 14px;padding:12px 16px;border-radius:14px;
+  background:rgba(255,255,255,.7);border:1px solid rgba(186,87,87,.3);box-shadow:0 6px 22px rgba(60,40,30,.07);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:.92rem;color:var(--fg,#2c2824)}
+.guest-banner span{flex:1 1 260px}
+.guest-banner b{color:#9c4343}
+.guest-banner button{border:1px solid #9c4343;background:#fff;color:#9c4343;border-radius:999px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer}
+.guest-banner button:hover{background:#9c4343;color:#fff}

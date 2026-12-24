@@ -270,6 +270,35 @@ canvas { display: block; position: fixed; inset: 0; z-index: 0; }
 .eh section { padding:5rem 1.5rem;max-width:1100px;margin:0 auto;scroll-margin-top:76px }
 .eh .section-title { font-family:var(--font-serif);font-size:clamp(1.7rem,4vw,2.4rem);text-align:center;margin-bottom:.75rem }
 .eh .section-sub { text-align:center;color:var(--muted);max-width:650px;margin:0 auto 3rem;font-size:1rem }
+.eh .vh { position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap }
+/* Try it: a glass card over a soft wash of the brand colours; the input is the call to action */
+.eh .try { position:relative }
+.eh .try::before { content:"";position:absolute;inset:8% 4%;z-index:-1;border-radius:40px;filter:blur(40px);opacity:.75;
+  background:radial-gradient(40% 60% at 22% 40%,rgba(186,87,87,.22),transparent 70%),radial-gradient(45% 60% at 80% 60%,rgba(110,122,130,.22),transparent 70%) }
+.eh .try__glass { max-width:820px;margin:0 auto;text-align:center;padding:3rem 2.2rem 2.4rem;border-radius:28px;
+  background:rgba(255,253,249,.55);border:1px solid rgba(255,255,255,.7);
+  box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 18px 50px -20px rgba(30,42,49,.35);
+  backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2) }
+.eh .try__sub { color:var(--muted);margin:0 auto 1.6rem;font-size:1.02rem }
+.eh .try__form { display:flex;gap:.5rem;padding:.45rem;border-radius:999px;background:#fff;border:1.5px solid var(--border);
+  box-shadow:0 6px 20px -10px rgba(30,42,49,.3);transition:border-color .2s,box-shadow .2s }
+.eh .try__form:focus-within { border-color:var(--accent-dark);box-shadow:0 0 0 4px rgba(186,87,87,.14),0 6px 20px -10px rgba(30,42,49,.3) }
+.eh .try__input { flex:1;min-width:0;border:0;outline:0;background:transparent;padding:.7rem 1rem;
+  font-family:var(--font-prose);font-weight:400;font-size:1.05rem;color:var(--text) }
+.eh .try__input::placeholder { color:#9aa3a8 }
+.eh .try__go { flex:none;border:0;border-radius:999px;padding:.75rem 1.35rem;cursor:pointer;background:var(--accent-dark);color:#fff;
+  font-family:var(--font-sans);font-weight:700;font-size:1rem;transition:background .2s,transform .2s }
+.eh .try__go:hover { background:var(--text) } .eh .try__go:active { transform:scale(.97) }
+.eh .try__ex { display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin-top:1.1rem }
+.eh .try__ex button { border:1px solid var(--border);background:rgba(255,255,255,.6);color:var(--muted);border-radius:999px;
+  padding:.38rem .85rem;font-family:var(--font-prose);font-weight:400;font-size:.86rem;cursor:pointer;transition:all .2s }
+.eh .try__ex button:hover { color:var(--accent-dark);border-color:var(--accent-dark);background:#fff }
+.eh .try__fine { margin-top:1.2rem;font-size:.8rem;color:var(--slate);font-weight:400 }
+@media(max-width:600px) {
+  .eh .try__glass { padding:2.2rem 1.1rem 1.8rem;border-radius:22px }
+  .eh .try__form { flex-direction:column;border-radius:20px }
+  .eh .try__go { width:100% }
+}
 .eh .showcase-wrap { background:var(--bg-alt);border-radius:28px;padding:3rem 2rem }
 .eh .showcase-wrap .section-sub { margin-bottom:2rem }
 .eh .stage { max-width:1000px;margin:0 auto;background:var(--surface);border:1px solid var(--border);
@@ -431,8 +460,7 @@ body.mob #jverb .vw, body.mob #journeytext, body.mob #jwith, body.mob #lab-mot, 
     <a href="#top" class="lockup lockup--nav js-mark" aria-label="Eratosthenes"><span><span class="era-a">Eratost</span><span class="era-b">henes</span></span></a>
     <nav class="nav__links" id="nav-links">
       <a href="#showcase">Demo</a>
-      <a href="#features">Features</a>
-      <a href="#how-it-works">How it works</a>
+      <a href="#try">Try it</a>
       <a href="#faq">FAQ</a>
       <a href="pricing.html">Pricing</a>
       <button class="btn btn--primary btn--sm js-signin" type="button">Sign in</button>
@@ -528,67 +556,28 @@ body.mob #jverb .vw, body.mob #journeytext, body.mob #jwith, body.mob #lab-mot, 
   </div>
 </section>
 
-<!-- ── How it works ──────────────────────────────────────────────────────── -->
-<section class="features" id="features">
-  <h2 class="section-title reveal">Not keyword search. A research strategy.</h2>
-  <div class="features__grid">
-    <article class="feature-card reveal">
-      <h3>AI query expansion</h3>
-      <p>Your topic becomes a set of optimized academic queries with synonyms and hypernyms. Tune the Query Entropy to widen or narrow the net.</p>
-    </article>
-    <article class="feature-card reveal">
-      <h3>AI relevance match</h3>
-      <p>Each paper is read and scored against your intent, so the closest work rises to the top even when it uses different words.</p>
-    </article>
-    <article class="feature-card reveal">
-      <h3>Topic maps</h3>
-      <p>An interactive map groups the literature into themed branches, from the well-studied core out to the under-explored frontier.</p>
-    </article>
-    <article class="feature-card reveal">
-      <span class="feat-badge">Impact</span>
-      <h3>Research-Gap Graphs</h3>
-      <p>Well-studied topics form deep basins and the barriers between them are the open gaps. Each paper gets an Impact score for how much of a gap it closes.</p>
-    </article>
-    <article class="feature-card reveal">
-      <h3>Author and PI finder</h3>
-      <p>See the principal investigators behind the papers: recent output, lab focus, and fit with your research direction.</p>
-    </article>
-    <article class="feature-card feature-card--soon reveal">
-      <span class="feat-badge feat-badge--soon">Coming soon</span>
-      <h3>Research-plan generator</h3>
-      <p>The most feasible route to close a gap you have found, planned to keep trial and error to a minimum.</p>
-    </article>
+<!-- ── Try it: the first map free, no signup (search.html?guest=1) ─────────── -->
+<section class="try" id="try" aria-labelledby="try-h">
+  <div class="try__glass reveal">
+    <h2 class="section-title" id="try-h">Now try it on your question.</h2>
+    <p class="try__sub">Your first map is free. No signup, no card.</p>
+    <form class="try__form" action="search.html" method="get" role="search" autocomplete="off">
+      <input type="hidden" name="guest" value="1">
+      <label class="vh" for="try-q">Your research question or hypothesis</label>
+      <input class="try__input" id="try-q" name="q" type="search" required minlength="3" maxlength="300" enterkeyhint="go"
+             placeholder="e.g. Can flow matching speed up rare event sampling?" spellcheck="false">
+      <button class="try__go" type="submit">Map it free <span aria-hidden="true">&rarr;</span></button>
+    </form>
+    <div class="try__ex" aria-label="Example questions">
+      <button type="button">Microplastics in the human placenta</button>
+      <button type="button">LLM agents with long-term memory</button>
+      <button type="button">Rare event sampling for extreme climate events</button>
+    </div>
+    <p class="try__fine">One free map a day on each device &middot; sign in to save it and search more</p>
   </div>
 </section>
 
 <!-- ── FAQ ───────────────────────────────────────────────────────────────── -->
-<section class="how" id="how-it-works">
-  <h2 class="section-title reveal">How it works</h2>
-  <div class="how__grid">
-    <article class="how__step reveal">
-      <span class="how__num">1</span>
-      <h3>Describe your idea</h3>
-      <p>Type a research question or hypothesis in a sentence, and set the Query Entropy to widen or narrow the net.</p>
-    </article>
-    <article class="how__step reveal">
-      <span class="how__num">2</span>
-      <h3>Expand and search</h3>
-      <p>The AI expands it into optimized academic queries with synonyms and broader terms, then harvests OpenAlex and arXiv.</p>
-    </article>
-    <article class="how__step reveal">
-      <span class="how__num">3</span>
-      <h3>Rank by meaning</h3>
-      <p>Every paper is scored against your intent. The AI Match score ranks by conceptual fit, not shared keywords.</p>
-    </article>
-    <article class="how__step reveal">
-      <span class="how__num">4</span>
-      <h3>Map the gaps</h3>
-      <p>Explore the topic map and the Research-Gap Graph, and find the labs and investigators behind the work.</p>
-    </article>
-  </div>
-</section>
-
-<!-- ── Features ──────────────────────────────────────────────────────────── -->
 <section class="faq" id="faq">
   <h2 class="section-title reveal">Frequently asked questions</h2>
   <div class="faq__list reveal">
@@ -610,7 +599,7 @@ body.mob #jverb .vw, body.mob #journeytext, body.mob #jwith, body.mob #lab-mot, 
     </details>
     <details class="faq__item">
       <summary class="faq__q">Is Eratosthenes free?</summary>
-      <p class="faq__a">Yes. Quick search and topic maps are unlimited and free forever, with 3 deep searches and 3 Research-Gap Graphs a month. Pro, Max and Team plans raise those limits; see the <a href="pricing.html">pricing page</a>.</p>
+      <p class="faq__a">Yes. Quick search and topic maps are unlimited and free forever, with 3 deep searches and 3 Research-Gap Graphs a month. Pro, Max and Team plans raise those limits; see the <a href="pricing.html">pricing page</a>. You can <a href="#try">map your first question</a> without an account.</p>
     </details>
     <details class="faq__item">
       <summary class="faq__q">Are my searches saved?</summary>
@@ -628,7 +617,7 @@ body.mob #jverb .vw, body.mob #journeytext, body.mob #jwith, body.mob #lab-mot, 
   <div class="cta__inner reveal">
     <h2>Find the prior work. Spot the gap.</h2>
     <p>Free to start. Describe your idea and see what Eratost finds.</p>
-    <button class="btn btn--primary btn--lg js-signin" type="button">Open Eratost →</button>
+    <a class="btn btn--primary btn--lg" href="#try">Map your question free →</a>
   </div>
 </section>
 
@@ -1460,6 +1449,14 @@ addEventListener('resize', () => {
   computeViewK(); applyFog(); applyCardSize(); fitH2();
 });
 
+</script>
+<script>
+/* Try it: the example chips fill the box; the form itself works without JS (search.html?guest=1&q=...) */
+(function(){
+  var f=document.querySelector('.try__form'), q=document.getElementById('try-q'); if(!f||!q) return;
+  document.querySelectorAll('.try__ex button').forEach(function(b){ b.addEventListener('click', function(){ q.value=b.textContent; q.focus(); }); });
+  f.addEventListener('submit', function(e){ if(q.value.trim().length<3){ e.preventDefault(); q.focus(); } });
+})();
 </script>
 <script src="js/config.js?v=20261106b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>

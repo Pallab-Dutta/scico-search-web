@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cutive+Mono&family=Source+Sans+3:wght@400;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0&display=block" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<link href="css/shell.css?v=20261031b" rel="stylesheet">
+<link href="css/shell.css?v=20261224a" rel="stylesheet">
 <style>
   /* ---------- Publications ---------- */
   .logs{border:1px solid var(--line);border-radius:8px;margin:14px 0 4px;overflow:hidden}
@@ -289,11 +289,12 @@
 <script src="js/config.js?v=20261106b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="js/supabaseClient.js?v=20261106a"></script>
-<script src="js/api.js?v=20261217b"></script>
+<script src="js/api.js?v=20261224a"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="js/logo.js?v=20261031b"></script>
 <script src="js/loader.js?v=20261103c"></script>
-<script src="js/shell.js?v=20261031b"></script>
+<script src="js/signin.js?v=20261203b"></script>
+<script src="js/shell.js?v=20261224a"></script>
 <script src="js/drone.js?v=20261124a"></script>
 <script src="js/disconnectivity.js?v=20261124a"></script>
 <script src="js/landscape.js?v=20261222c"></script>
@@ -306,8 +307,19 @@
   const loadBlock = m => EratostLoader.block(m, ERA_LD);
   const params = new URLSearchParams(location.search);
   const SID = params.get('session');
+  // ?guest=1: the free map from the homepage (no account). The API uses the guest routes with this browser's
+  // token; tools that need an account ask the visitor to sign in, and signing in saves the map (js/shell.js).
+  const GUEST = params.get('guest')==='1';
+  if(GUEST) window.SciCoAPI.setGuest(true);
+  const needSignIn = ()=>{ if(GUEST && window.SciCoSignIn) window.SciCoSignIn.open(); else location.href='index.html'; };
+  if(GUEST){
+    const b=document.createElement('div'); b.className='guest-banner';
+    b.innerHTML='<span><b>Your free map.</b> Sign in to save it, see who works on this, and run more searches. Free, no card.</span>'+
+      '<button class="js-signin" type="button">Sign in to save</button>';
+    const t=document.querySelector('.tabs'); t.parentNode.insertBefore(b, t);
+  }
 
-  Shell.init(SID);
+  Shell.init(SID, { guest: GUEST });
 
   // ---------- Tab switching (no reload) ----------
   let topicInit=false, authorsInit=false, discInit=false, TOPIC=null;
@@ -625,7 +637,7 @@
     if(icon) icon.outerHTML=EratostLoader.inline(ERA_LD);           // building the citation
     const restore=()=>{ const ld=anchor.querySelector('.era-ld-inline'); if(ld) ld.outerHTML=was; };
     try{ const formats=await fetchCite(paper); restore(); const f=formats[def]; if(f) downloadFmt(f); else openCite(anchor, paper); }
-    catch(err){ restore(); if(err.code===401){ location.href='index.html'; } else openCite(anchor, paper); }
+    catch(err){ restore(); if(err.code===401){ needSignIn(); } else openCite(anchor, paper); }
   }
 
   function positionCite(anchor){
@@ -941,6 +953,7 @@
   }
   async function startAuthors(){
     if(!SID){ $('piStatus').textContent='No session specified.'; return; }
+    if(GUEST){ $('piStatus').innerHTML='<div class="guest-banner"><span><b>See who works on this.</b> Sign in to profile the principal investigators and labs behind these papers.</span><button class="js-signin" type="button">Sign in, free</button></div>'; return; }
     try{
       $('piStatus').innerHTML=loadBlock('Loading author profiles…');
       let data=await window.SciCoAPI.getSession(SID);
@@ -955,7 +968,7 @@
     }catch(err){
       if(err.detail&&err.detail.message){ $('piStatus').textContent=err.detail.message; }
       else if(err.code===402){ $('piStatus').innerHTML='PI &amp; lab profiling is a premium feature. <a href="pricing.html">See plans &amp; pricing</a> to unlock it.'; }
-      else if(err.code===401){ location.href='index.html'; }
+      else if(err.code===401){ needSignIn(); }
       else { $('piStatus').textContent='Could not load profiles ('+(err.message||'error')+').'; }
     }
   }
@@ -1008,7 +1021,8 @@
       await loadMe();
       _sessionDone();
       $('paperList').innerHTML='';
-      $('resSummary').textContent = err.code===401 ? 'Please sign in to view results.' : ('Could not load results ('+(err.message||'error')+').');
+      $('resSummary').textContent = err.code===401 ? 'Please sign in to view results.'
+        : (err.detail && err.detail.code==='guest_expired') ? err.detail.error : ('Could not load results ('+(err.message||'error')+').');
     }
   }
   hydrate();

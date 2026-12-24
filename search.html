@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cutive+Mono&family=Source+Sans+3:wght@400;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0&display=block" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<link href="css/shell.css?v=20261031b" rel="stylesheet">
+<link href="css/shell.css?v=20261224a" rel="stylesheet">
 <style>
   /* Center the whole search block vertically in the panel (margin:auto), like Streamlit. */
   .searchcol{width:100%;max-width:680px;margin:auto;padding:32px 24px}
@@ -34,6 +34,8 @@
   .submit{border:1px solid var(--line);background:#fff;color:var(--red);border-radius:10px;padding:9px 0;width:50%;font-size:1.15rem;font-weight:700;line-height:1;cursor:pointer}
   .submit:hover{border-color:var(--red);background:var(--bg-soft)}
   .hint{color:var(--muted);font-size:.88rem;margin:10px 2px 0}
+  .btn-signin{border:1px solid #9c4343;background:#fff;color:#9c4343;border-radius:999px;padding:9px 18px;font:inherit;font-weight:600;cursor:pointer}
+  .btn-signin:hover{background:#9c4343;color:#fff}
   /* Parameters popover */
   .params{position:absolute;left:0;bottom:calc(100% + 8px);width:320px;max-width:78vw;z-index:40;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(20,20,20,.14);padding:16px;display:none}
   .params.open{display:block}
@@ -138,18 +140,23 @@
 <script src="js/config.js?v=20261106b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="js/supabaseClient.js?v=20261106a"></script>
-<script src="js/api.js?v=20261217b"></script>
+<script src="js/api.js?v=20261224a"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="js/logo.js?v=20261031b"></script>
 <script src="js/loader.js?v=20261103c"></script>
 <script src="js/signin.js?v=20261203b"></script>
-<script src="js/shell.js?v=20261031b"></script>
+<script src="js/shell.js?v=20261224a"></script>
 <script>
   const $ = id => document.getElementById(id);
   const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
 
   const ERA_LD = { gradient: true };   // loader style: shadow gradient by the sun-angle law
-  Shell.init();   // sidebar + auth guard + session history
+  // ?guest=1&q=...: the free first map from the homepage's Try it box. Signed out -> the guest search (no account);
+  // signed in -> the normal search. Either way the question runs straight away.
+  const P = new URLSearchParams(location.search), GUEST_ENTRY = P.get('guest')==='1';
+  Shell.init(null, { guest: GUEST_ENTRY });   // sidebar + auth guard (a guest entry is allowed in) + session history
+  let AS_GUEST=false;
+  if(P.get('q')) document.getElementById('q').value = P.get('q').slice(0, 300);
 
   // Query Entropy slider -> creativity (0..1)
   const entropy = $('entropy');
@@ -189,13 +196,13 @@
 
     // Raw query internals (expanded queries + Boolean relaxation) are admin-only.
     let IS_ADMIN=false;
-    try{ const me=await window.SciCoAPI.me(); IS_ADMIN=!!(me&&me.is_admin); }catch(_){}
+    if(!AS_GUEST){ try{ const me=await window.SciCoAPI.me(); IS_ADMIN=!!(me&&me.is_admin); }catch(_){} }
     $('statsBox').style.display = IS_ADMIN ? '' : 'none';
     $('statRows').innerHTML = IS_ADMIN ? statRow('Submitting your search…', true) : '';
 
     let rows=[];
     try{
-      const { job_id } = await window.SciCoAPI.search(q, { depth, creativity });
+      const { job_id } = AS_GUEST ? await window.SciCoAPI.guestSearch(q) : await window.SciCoAPI.search(q, { depth, creativity });
       let sessionId=null;
       await window.SciCoAPI.streamJob(job_id, {
         onEvent(type, data){
@@ -217,14 +224,19 @@
           } else if(type==='error'){ $('liveHead').textContent='Search failed: '+(data.message||'error'); if(IS_ADMIN) $('statRows').innerHTML += statRow('Search failed: '+(data.message||'error')); }
         }
       });
-      if(sessionId) location.href='results.html?session='+encodeURIComponent(sessionId);
+      if(sessionId && AS_GUEST){ const g=window.SciCoAPI.guest.get()||{}; g.sid=sessionId; window.SciCoAPI.guest.set(g);
+        location.href='results.html?session='+encodeURIComponent(sessionId)+'&guest=1&tab=topicmap'; }
+      else if(sessionId) location.href='results.html?session='+encodeURIComponent(sessionId);
       else { running=false; $('eraLoader').innerHTML=''; }
     }catch(err){
       running=false;
       $('eraLoader').innerHTML='';
       $('liveHead').textContent='Could not complete the search.';
       const pm=(err.detail&&err.detail.message)||'';   // temporary email or the daily free ceiling: the API words it
-      if(pm){ $('liveHead').textContent = pm;
+      if(AS_GUEST){   // the free map is used up (or paused): sign in to search
+        $('liveHead').textContent = pm || 'Could not start the free search. Sign in to search.';
+        $('hint').innerHTML = '<button class="btn-signin js-signin" type="button">Sign in to search, free</button>';
+      } else if(pm){ $('liveHead').textContent = pm;
       } else if(err.code===429 && err.detail && err.detail.code==='busy'){
         $('liveHead').textContent = err.detail.error;
       } else if(err.code===402 || err.code===429){
@@ -236,6 +248,14 @@
       } else if(err.code===401){ location.href='index.html'; }
       else { $('liveHead').textContent='Could not start search ('+(err.message||'error')+').'; }
     }
+  }
+  if(GUEST_ENTRY){
+    const ready=()=>window.SciCoAuth.getUser().catch(()=>null);
+    ready().then(u=>{
+      if(!u){ AS_GUEST=true; window.SciCoAPI.setGuest(true); document.body.classList.add('guest');
+        const pb=$('paramsBtn'); if(pb) pb.style.display='none'; }
+      if($('q').value.trim()) runSearch();
+    });
   }
   $('go').addEventListener('click', runSearch);
   $('q').addEventListener('keydown', e=>{ if(e.key==='Enter') runSearch(); });
