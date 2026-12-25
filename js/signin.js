@@ -308,6 +308,12 @@
     }).catch(function () { open(); });
   }, true);
 
+  // index.html?signin=1 (the app sent a signed-out visitor here): open the sign-in window straight away.
+  if (!signedInHere() && /(^|[?&])signin=1(&|$)/.test(location.search.slice(1))) {
+    var go = function () { step("window_open"); open(); };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+  }
+
   // A signed-out visitor on a public page.
   if (!signedInHere() && /^(index\.html|pricing\.html|waitlist\.html|report\.html)$/.test(page)) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { step("page"); });

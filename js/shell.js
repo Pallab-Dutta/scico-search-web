@@ -84,7 +84,7 @@
       window.SciCoAuth.onChange((user) => {
         if (!user) {
           if (opts.guest) { Shell.guestMode(); return; }
-          location.href = "index.html"; return;
+          location.href = "index.html?signin=1"; return;   // "Open Eratost" while signed out: the sign-in window
         }
         document.body.classList.remove("sb-guest");
         if (Shell.claimGuest()) return;
