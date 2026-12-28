@@ -73,7 +73,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0&icon_names=web_traffic&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0&icon_names=expand_more,web_traffic&display=block" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Cutive+Mono&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Spectral:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root { --cream:#f8f3ea; --ink:#34302b; --fg:#2c2824; --fg2:#5f564c; --fg3:#8a7d6e;
@@ -302,6 +302,40 @@ canvas { display: block; position: fixed; inset: 0; z-index: 0; }
 }
 .eh .showcase-wrap { background:var(--bg-alt);border-radius:28px;padding:3rem 2rem }
 .eh .showcase-wrap .section-sub { margin-bottom:2rem }
+/* ── Knowledge Landscape panel (the real renderer, ported from scicoagent.com/eratost) ── */
+.eh .kl-host{container-type:inline-size; width:100%; margin:0 auto}
+.eh .kl-host .kl-plist{display:none !important}
+.eh .kl-host .kl-row:not(.on){opacity:.5; transition:opacity .15s}
+.eh .kl-host .kl-row.on{opacity:1}
+.eh .kl-host .kl-row:not(.on):hover{opacity:.85}
+.eh .kl-host .kl-ovl{position:absolute; inset:0; pointer-events:none; z-index:2}
+.eh .kl-host .kl-ovl .tlab{position:absolute; transform:translate(-50%,-100%); white-space:nowrap; font-family:var(--font-serif); -webkit-text-stroke:.3px currentColor; font-size:12px; line-height:1.1; padding:2px 6px; border-radius:6px; background:rgba(255,253,248,.92); border:1px solid currentColor}
+.eh .kl-legbar{display:flex; flex-wrap:wrap; align-items:stretch; justify-content:center; margin:0 auto 16px; border:1px solid var(--border); border-radius:10px; background:#fff; overflow:hidden; font-family:var(--font-serif); font-size:12px; color:var(--muted)}
+@media(min-width:761px){.eh .kl-legbar{width:min(1160px, calc(100% - 56px)); position:relative; left:50%; transform:translateX(-50%)}}
+.eh .kl-legbar .cell{display:flex; align-items:center; gap:9px; padding:9px 15px; border-right:1px solid var(--border)}
+.eh .kl-legbar .cell:last-child{border-right:0}
+.eh .kl-legbar .cell.den{flex-direction:column; align-items:flex-start; gap:3px}
+.eh .kl-legbar b{font-weight:600; color:var(--text)}
+.eh .kl-legbar .sw{display:flex; height:9px; width:120px; border-radius:3px; overflow:hidden; border:1px solid rgba(0,0,0,.08)}
+.eh .kl-legbar .sw i{flex:1; border:0}
+.eh .kl-legbar .ends{display:flex; justify-content:space-between; width:120px}
+.eh .kl-legbar .qpin{flex:0 0 auto; width:15px; height:18px}
+.eh .kl-legbar .qtext{color:var(--text); font-style:italic}
+.eh .kl-legbar .dot{flex:0 0 auto; width:9px; height:9px; border-radius:50%; background:#3a3634}
+.eh .kl-legbar .aupin{flex:0 0 auto; width:13px; height:16px; display:block}
+.eh .kl-legbar label{display:flex; align-items:center; gap:7px; cursor:pointer; color:var(--text)}
+.eh .kl-legbar label input{cursor:pointer; margin:0}
+@media(max-width:640px){.eh .kl-legbar .cell{border-right:0; border-bottom:1px solid var(--border)} .eh .kl-legbar .cell:last-child{border-bottom:0}}
+/* ── Scroll cue: nudges first-time visitors to scroll if they haven't yet ── */
+.scrollcue{position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom,0px)); transform:translate(-50%,10px); z-index:30; display:flex; flex-direction:column; align-items:center; gap:7px; color:#111; opacity:0; pointer-events:none; transition:opacity .5s ease, transform .5s ease}
+.scrollcue.on{opacity:.92; transform:translate(-50%,0)}
+.scrollcue__mouse{width:30px; height:48px; border:2.5px solid currentColor; border-radius:16px; position:relative}
+.scrollcue__mouse::after{content:""; position:absolute; left:50%; top:8px; width:3px; height:9px; margin-left:-1.5px; border-radius:2px; background:currentColor; animation:scrollcue-wheel 1.6s ease-in-out infinite}
+.scrollcue__t{font-family:var(--font-serif); font-size:14px; font-weight:600; letter-spacing:.16em; text-transform:uppercase}
+.scrollcue__chev{width:20px; height:20px; animation:scrollcue-bob 1.6s ease-in-out infinite}
+@keyframes scrollcue-wheel{0%{transform:translateY(0); opacity:1} 70%{transform:translateY(13px); opacity:0} 100%{transform:translateY(0); opacity:0}}
+@keyframes scrollcue-bob{0%,100%{transform:translateY(0)} 50%{transform:translateY(5px)}}
+@media(prefers-reduced-motion:reduce){.scrollcue__mouse::after,.scrollcue__chev{animation:none}}
 .eh .stage { max-width:1000px;margin:0 auto;background:var(--surface);border:1px solid var(--border);
        border-radius:22px;box-shadow:var(--shadow);overflow:hidden }
 .eh .stage__bar { display:flex;align-items:center;gap:7px;padding:13px 16px;border-bottom:1px solid var(--border) }
@@ -445,6 +479,12 @@ body.mob #jverb .vw, body.mob #journeytext, body.mob #jwith, body.mob #lab-mot, 
 <body>
 
 <div id="top"></div>
+
+<div id="scrollcue" class="scrollcue" aria-hidden="true">
+  <span class="scrollcue__mouse"></span>
+  <span class="scrollcue__t">Scroll</span>
+  <svg class="scrollcue__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+</div>
 <div class="eh" id="navwrap"><header class="nav" id="nav">
   <div class="nav__inner">
     <a href="#top" class="lockup lockup--nav js-mark" aria-label="Eratost"><span><span class="era-a">Eratost</span><span class="era-b">henes</span></span></a>
@@ -507,42 +547,12 @@ body.mob #jverb .vw, body.mob #journeytext, body.mob #jwith, body.mob #lab-mot, 
 </div>
 <div id="storyhold"></div>
 <div class="eh" id="site">
+<!-- ── Showcase: the real Knowledge Landscape panel on one real saved search (js/landscape.js + assets/sample-landscape.json) ── -->
 <section id="showcase">
   <div class="showcase-wrap reveal">
-    <h2 class="section-title">Ask. Rank. Map.</h2>
-    <p class="section-sub">One sentence in; a ranked reading list and a map of the field out.</p>
-    <div class="stage">
-      <div class="stage__bar">
-        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-        <span class="stage__omni"><span class="js-inline-ld"></span>"Flow matching for rare event sampling"</span>
-      </div>
-      <div class="stage__body">
-        <div class="pane pane--left">
-          <h4>Ranked publications</h4>
-          <div class="paper">
-            <div class="paper__t">Stochastic interpolants for rare-event transition paths</div>
-            <div class="paper__m"><span>Albergo et&nbsp;al.</span><span>2024</span><span>142 cites</span><span class="score">0.91</span></div>
-          </div>
-          <div class="paper">
-            <div class="paper__t">Flow-matching samplers for metastable molecular systems</div>
-            <div class="paper__m"><span>Noé Lab</span><span>2023</span><span>88 cites</span><span class="score">0.87</span></div>
-          </div>
-          <div class="paper">
-            <div class="paper__t">Importance sampling via continuous normalizing flows</div>
-            <div class="paper__m"><span>Chen &amp; Duvenaud</span><span>2022</span><span>311 cites</span><span class="score">0.79</span></div>
-          </div>
-        </div>
-        <div class="pane">
-          <h4>Topic map: clusters and gaps</h4>
-          <div class="map" id="map"></div>
-          <div class="legend">
-            <span class="key"><span class="swatch" style="background:#BA5757"></span>Generative samplers</span>
-            <span class="key"><span class="swatch" style="background:#6E7A82"></span>Rare-event theory</span>
-            <span class="key"><span class="swatch" style="background:#1E2A31"></span>MD simulation</span>
-          </div>
-        </div>
-      </div>
-    </div>
+    <h2 class="section-title">Map your knowledge gap</h2>
+    <p class="section-sub">One real search: the field as a map, its topics and sub-areas ranked, and the open gaps marked.</p>
+    <div class="kl-host" id="tryMap"></div>
   </div>
 </section>
 
@@ -1452,6 +1462,93 @@ addEventListener('resize', () => {
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="js/supabaseClient.js?v=20261106a"></script>
 <script src="js/waitlist.js?v=20261105b"></script>
+<script src="js/landscape.js?v=20261222c"></script>
+<script>
+/* The real, full Knowledge Landscape panel on one real saved search (the app's own renderer + data):
+   the map with all pins, the ranked topic + sub-area list, and the gaps. First Gap is opened so its
+   detail shows, matching the app view. Shares assets/sample-landscape.json with scicoagent.com/eratost. */
+(function(){
+  var host = document.getElementById('tryMap'); if (!host) return;
+  fetch('assets/sample-landscape.json').then(function(r){ return r.json(); }).then(function(d){
+    if (!window.KnowledgeLandscape) { host.style.display = 'none'; return; }
+    var details = d.papers || {};
+    var norm = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+    try { localStorage.setItem('eratost_kl_authors', '0'); } catch (_) {}   // author pins off until ticked in the legend bar
+    var qText = d.query || '';
+    KnowledgeLandscape.render(host, d.topic_map, {
+      queryLabel: 'your query',
+      queryText: qText,
+      mode: 'old',
+      authorPins: d.author_pins || [],
+      lookup: function(p){ return details[norm(p && p.title)]; }
+    });
+    /* open a Gap by default (fall back to the first row) so its detail shows */
+    var rows = [].slice.call(host.querySelectorAll('.kl-row'));
+    var target = rows.filter(function(r){ return /(^|\s)Gap:/.test(r.textContent); })[0] || rows[0];
+    var tBtn = target && target.querySelector('button'); if (tBtn) tBtn.click();
+    setTimeout(function(){
+      /* grab the density swatch, hide the renderer's own legend, and build ONE legend bar on top of the whole widget
+         (map + cards) holding every key; wire its author checkbox to the renderer's own pin toggle */
+      var legRow = host.querySelector('.kl-legend');
+      var steps = legRow && legRow.querySelector('.kl-steps');
+      var swHTML = steps ? steps.innerHTML : '';
+      if (legRow) legRow.style.display = 'none';
+      var mapEl = host.querySelector('.kl-map'), svg = mapEl && mapEl.querySelector('svg');
+      if (!mapEl || !svg) return;
+      var pinPath = 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z';
+      var legbar = document.createElement('div'); legbar.className = 'kl-legbar';
+      legbar.innerHTML =
+        '<div class="cell den"><b>Knowledge density</b><span class="sw">' + swHTML + '</span><span class="ends"><span>low</span><span>high</span></span></div>' +
+        '<div class="cell"><svg class="qpin" viewBox="0 0 24 24" aria-hidden="true"><path fill="#c9302a" d="' + pinPath + '"/></svg><span><b>query</b> <span class="qtext"></span></span></div>' +
+        '<div class="cell"><i class="dot"></i><span>papers</span></div>' +
+        '<div class="cell"><label><input type="checkbox" class="aupin-chk"><svg class="aupin" viewBox="0 0 24 24" aria-hidden="true"><path fill="#3b5b92" d="' + pinPath + '"/></svg><span>author pins</span></label></div>';
+      legbar.querySelector('.qtext').textContent = qText ? '\u201C' + qText + '\u201D' : '';
+      if (host.parentNode) host.parentNode.insertBefore(legbar, host);
+      var myChk = legbar.querySelector('.aupin-chk'), nativeChk = host.querySelector('.kl-auchk');
+      if (myChk && nativeChk) {
+        myChk.checked = !!nativeChk.checked;
+        myChk.addEventListener('change', function(){
+          nativeChk.checked = myChk.checked; nativeChk.dispatchEvent(new Event('change', { bubbles: true }));
+          /* the renderer's toggle resets the view, so re-pin the Gap and re-place the labels */
+          setTimeout(function(){ if (tBtn && !host.querySelector('.kl-row.on')) tBtn.click(); placeLabels(); }, 30);
+        });
+      }
+      var ovl = document.createElement('div'); ovl.className = 'kl-ovl'; ovl.setAttribute('aria-hidden', 'true'); mapEl.appendChild(ovl);
+      function placeLabels(){
+        ovl.innerHTML = ''; var R = mapEl.getBoundingClientRect(); if (!R.width) return;
+        var grp = {};
+        svg.querySelectorAll('.kl-pt').forEach(function(p){
+          var c = p.getAttribute('data-c'); if (c == null || c === '-1') return;
+          var r = p.getBoundingClientRect();
+          (grp[c] = grp[c] || { n:0, x:0, top:1e9, col:p.getAttribute('fill') });
+          grp[c].n++; grp[c].x += r.left + r.width/2; grp[c].top = Math.min(grp[c].top, r.top);
+        });
+        Object.keys(grp).map(function(c){ return grp[c]; }).sort(function(a,b){ return b.n - a.n; }).slice(0, 3)
+          .sort(function(a,b){ return a.x/a.n - b.x/b.n; }).forEach(function(g, i){
+            var s = document.createElement('span'); s.className = 'tlab'; s.textContent = 'topic ' + 'ABC'[i]; s.style.color = g.col;
+            s.style.left = ((g.x/g.n - R.left) / R.width * 100).toFixed(2) + '%';
+            s.style.top = ((g.top - 8 - R.top) / R.height * 100).toFixed(2) + '%'; ovl.appendChild(s);
+          });
+      }
+      placeLabels();
+      if (window.ResizeObserver) { try { new ResizeObserver(placeLabels).observe(mapEl); } catch (_) {} }
+      addEventListener('resize', placeLabels);
+      setTimeout(placeLabels, 300); setTimeout(placeLabels, 900);
+    }, 90);
+  }).catch(function(){ host.style.display = 'none'; });
+})();
+</script>
+<script>
+/* Scroll cue: show the mouse + "Scroll" hint if the visitor hasn't scrolled after a moment; hide once they do. */
+(function(){
+  var cue = document.getElementById('scrollcue'); if (!cue) return;
+  var gone = false;
+  var atTop = function(){ return (window.scrollY || window.pageYOffset || 0) < 24; };
+  function hide(){ if (gone) return; gone = true; cue.classList.remove('on'); setTimeout(function(){ cue.style.display = 'none'; }, 600); }
+  setTimeout(function(){ if (!gone && atTop()) cue.classList.add('on'); }, 2200);
+  addEventListener('scroll', function(){ if (!atTop()) hide(); }, { passive: true });
+})();
+</script>
 <script>
   // Sign-in buttons open the sign-in window (js/signin.js). Already signed in, or back from Google or
   // an email link: straight to the app.
@@ -1468,7 +1565,7 @@ document.addEventListener('DOMContentLoaded', function(){
   /* ── Logo: static mark in the nav and footer, the live loader in the hero ── */
   if (L) {
     document.querySelectorAll('.js-mark').forEach(function(a){ a.insertAdjacentHTML('afterbegin', L.mark()); });
-    document.querySelector('.js-inline-ld').innerHTML = L.inline({ gradient: true });
+    var il = document.querySelector('.js-inline-ld'); if (il) il.innerHTML = L.inline({ gradient: true });
 
   }
 
