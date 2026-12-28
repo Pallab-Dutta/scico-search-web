@@ -1473,7 +1473,9 @@ addEventListener('resize', () => {
     if (!window.KnowledgeLandscape) { host.style.display = 'none'; return; }
     var details = d.papers || {};
     var norm = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
-    try { localStorage.setItem('eratost_kl_authors', '0'); } catch (_) {}   // author pins off until ticked in the legend bar
+    var prevAu = null; try { prevAu = localStorage.getItem('eratost_kl_authors'); } catch (_) {}   // remember the user's real app setting
+    function restoreAu(){ try { if (prevAu == null) localStorage.removeItem('eratost_kl_authors'); else localStorage.setItem('eratost_kl_authors', prevAu); } catch (_) {} }
+    try { localStorage.setItem('eratost_kl_authors', '0'); } catch (_) {}   // homepage default: author pins off (restored right after render)
     var qText = d.query || '';
     KnowledgeLandscape.render(host, d.topic_map, {
       queryLabel: 'your query',
@@ -1482,6 +1484,7 @@ addEventListener('resize', () => {
       authorPins: d.author_pins || [],
       lookup: function(p){ return details[norm(p && p.title)]; }
     });
+    restoreAu();   // don't let the homepage's temporary '0' clobber the app's saved setting
     /* open a Gap by default (fall back to the first row) so its detail shows */
     var rows = [].slice.call(host.querySelectorAll('.kl-row'));
     var target = rows.filter(function(r){ return /(^|\s)Gap:/.test(r.textContent); })[0] || rows[0];
@@ -1509,6 +1512,7 @@ addEventListener('resize', () => {
         myChk.checked = !!nativeChk.checked;
         myChk.addEventListener('change', function(){
           nativeChk.checked = myChk.checked; nativeChk.dispatchEvent(new Event('change', { bubbles: true }));
+          restoreAu();   // the native toggle writes the key; keep the app's saved setting
           /* the renderer's toggle resets the view, so re-pin the Gap and re-place the labels */
           setTimeout(function(){ if (tBtn && !host.querySelector('.kl-row.on')) tBtn.click(); placeLabels(); }, 30);
         });
@@ -1592,19 +1596,6 @@ document.addEventListener('DOMContentLoaded', function(){
     a.addEventListener('click', function(){ nav.classList.remove('nav--open'); toggle.setAttribute('aria-expanded', 'false'); });
   });
 
-  /* ── Mini topic map: three clusters of points ───────────────────────── */
-  var map = document.getElementById('map');
-  [{x:30,y:38,c:'#BA5757'},{x:68,y:64,c:'#6E7A82'},{x:74,y:28,c:'#1E2A31'}].forEach(function(cl){
-    for (var i = 0; i < 22; i++) {
-      var a = Math.random()*6.28, r = Math.random()*Math.random()*15, d = document.createElement('div');
-      d.className = 'pt';
-      d.style.left = (cl.x + Math.cos(a)*r) + '%';
-      d.style.top = (cl.y + Math.sin(a)*r*1.4) + '%';
-      d.style.background = cl.c;
-      d.style.opacity = (0.45 + Math.random()*0.5).toFixed(2);
-      map.appendChild(d);
-    }
-  });
 });
 </script>
 </body>
