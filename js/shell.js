@@ -1,5 +1,5 @@
 /* Shared sidebar shell, laid out like Benjamin's: logo, profile, Log Out, Pricing & Plans, a rule,
-   the star rating (with an optional comment), the New search button, then Eratosthenes' own list
+   the star rating (with an optional comment), the New search button, then Eratost's own list
    of past sessions. Handles collapse (Streamlit-style, persisted) and guards app pages behind auth.
    Pages provide <aside class="sidebar" id="sidebar"></aside> and a <button class="sb-expand" id="sbExpand">. */
 (function () {
@@ -9,7 +9,7 @@
   function sidebarHTML() {
     return `
       <div class="sb-top">
-        <a class="sb-logo" href="search.html" aria-label="Eratosthenes: new search">
+        <a class="sb-logo" href="search.html" aria-label="Eratost: new search">
           <span class="sb-mark">${window.EratostLoader ? EratostLoader.mark() : ""}</span>
           <span class="scico-logo">Eratosthenes</span>
         </a>
@@ -31,7 +31,7 @@
       <hr class="sb-rule"/>
 
       <div class="sb-rate">
-        <p class="side-h"><span class="mi">star</span> Rate Eratosthenes</p>
+        <p class="side-h"><span class="mi">star</span> Rate Eratost</p>
         <div class="stars" id="sbStars">
           ${[1, 2, 3, 4, 5].map(i => `<span class="mi" data-star="${i}" title="${i} star${i > 1 ? "s" : ""}">star</span>`).join("")}
         </div>

@@ -214,7 +214,7 @@
       '<path d="' + area(STILL) + '" fill="url(#' + g + ')"/>' +
       '<path class="era-ar-o" d="' + area(th) + '" fill="url(#' + g + ')"/>';
     return '<svg class="' + (still ? "era-mark " : "era-ld ") + ((opts && opts.cast) ? "era-ld-cast " : "") + (cls || "") + '" viewBox="6 96 600 600" role="img" aria-label="' +
-      (still ? "Eratosthenes" : "Loading") + '">' +
+      (still ? "Eratost" : "Loading") + '">' +
       shade + areas + ((opts && opts.cast) ? castLayer("era-cast-" + n, th) : "") +
       '<circle cx="306" cy="396" r="181.6" fill="#fff" stroke="' + RING + '" stroke-width="20"/>' +
       (withArea ? '<path d="' + nightDisc() + '" fill="' + SHADE + '" fill-opacity=".09"/>' : "") +
