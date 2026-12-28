@@ -205,21 +205,10 @@ section{padding:5rem 1.5rem;max-width:1100px;margin:0 auto;scroll-margin-top:76p
 .wl .note{font-family:var(--font-prose);font-weight:400;font-size:.9rem;color:var(--muted);margin-top:1.4rem}
 @media(max-width:860px){.wl{grid-template-columns:1fr;padding-top:2.5rem;gap:2rem}}
 </style>
-<!-- ── Microsoft Clarity ────────────────────────────────────────────────────
-     Session recordings + heatmaps for Eratosthenes (eratost.scicoagent.com). The project ID is the last
-     argument below; get it from clarity.microsoft.com -> Settings -> Overview.
-     Until a real ID replaces the placeholder the guard returns early, so the
-     page makes no request to clarity.ms. -->
-<script>
-(function (c, l, a, r, i, t, y) {
-  if (!i || i.indexOf("PASTE_") === 0) return;   // no project ID pasted in yet
-  c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments) };
-  t = l.createElement(r); t.async = 1; t.src = "https://www.clarity.ms/tag/" + i;
-  y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
-})(window, document, "clarity", "script", "y4p1zoary7");
-</script>
 <script src="js/loader.js?v=20261103c"></script>
 <script src="js/signin.js?v=20261225a"></script>
+<!-- Cookie choice + analytics (GA4, Clarity): SciCopilot repo, assets/consent.js -->
+<script async src="https://scicoagent.com/assets/consent.js" data-clarity="y4p1zoary7"></script>
 </head>
 <body>
 
